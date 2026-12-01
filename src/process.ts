@@ -297,7 +297,7 @@ export function parsePmuInfo(csvData: string) {
     pmuInfo[uid]['mte1_ratio'] = taskInfo.mte1_busy_cycles / taskInfo['total cycle'];
     pmuInfo[uid]['mte2_ratio'] = taskInfo.mte2_busy_cycles / taskInfo['total cycle'];
     pmuInfo[uid]['mte3_ratio'] = taskInfo.mte3_busy_cycles / taskInfo['total cycle'];
-    pmuInfo[uid]['icache_hit'] = 1 - taskInfo.icache_miss / taskInfo.icache_req;
+    pmuInfo[uid]['icache_hit'] = Number(taskInfo.icache_req) > 0 ? 1 - taskInfo.icache_miss / taskInfo.icache_req : 0;
     
   }
   return pmuInfo;
@@ -453,7 +453,7 @@ const calculateDependencies = (events, connections) => {
     event['pmu_calc_info']['mte1_ratio'] = taskPmuInfo.mte1_busy_cycles / taskPmuInfo['total cycle'];
     event['pmu_calc_info']['mte2_ratio'] = taskPmuInfo.mte2_busy_cycles / taskPmuInfo['total cycle'];
     event['pmu_calc_info']['mte3_ratio'] = taskPmuInfo.mte3_busy_cycles / taskPmuInfo['total cycle'];
-    event['pmu_calc_info']['icache_hit'] = 1 - taskPmuInfo.icache_miss / taskPmuInfo.icache_req;
+    event['pmu_calc_info']['icache_hit'] = Number(taskPmuInfo.icache_req) > 0 ? 1 - taskPmuInfo.icache_miss / taskPmuInfo.icache_req : 0;
     effectPmu[taskPmuKey] = taskPmuInfo;
     delete pmuInfo[taskPmuKey];
     return true;
@@ -466,7 +466,9 @@ const calculateDependencies = (events, connections) => {
     pmuTotal['mte1_ratio'] = (Number(pmuTotal.mte1_busy_cycles) / Number(pmuTotal['total cycle'])).toString();
     pmuTotal['mte2_ratio'] = (Number(pmuTotal.mte2_busy_cycles) / Number(pmuTotal['total cycle'])).toString();
     pmuTotal['mte3_ratio'] = (Number(pmuTotal.mte3_busy_cycles) / Number(pmuTotal['total cycle'])).toString();
-    pmuTotal['icache_hit'] = (1 - Number(pmuTotal.icache_miss) / Number(pmuTotal.icache_req)).toString();
+    const icacheReq = Number(pmuTotal.icache_req);
+    const icacheMiss = Number(pmuTotal.icache_miss);
+    pmuTotal['icache_hit'] = (icacheReq > 0 ? 1 - icacheMiss / icacheReq : 0).toString();
 
     pmuTotal['total cycle'] = pmuTotal['total cycle'].toString();
     pmuTotal.vec_busy_cycles = pmuTotal.vec_busy_cycles.toString();

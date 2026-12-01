@@ -1175,7 +1175,9 @@ export const parseCompressedData = (swimInfo, processExpanded, perfLogger) => {
   }
 
   const computedPmuTotal = swimData.computePmuTotal();
-  computedPmuTotal.icache_hit = 1 - (computedPmuTotal.icache_miss / computedPmuTotal.icache_req);
+  const icacheReq = Number(computedPmuTotal.icache_req);
+  const icacheMiss = Number(computedPmuTotal.icache_miss);
+  computedPmuTotal.icache_hit = icacheReq > 0 ? 1 - icacheMiss / icacheReq : 0;
   computedPmuTotal.vec_ratio = computedPmuTotal.vec_busy_cycles / computedPmuTotal['total cycle'];
   computedPmuTotal.cube_ratio = computedPmuTotal.cube_busy_cycles / computedPmuTotal['total cycle'];
   computedPmuTotal.scalar_ratio = computedPmuTotal.scalar_busy_cycles / computedPmuTotal['total cycle'];
