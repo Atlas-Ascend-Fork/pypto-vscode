@@ -687,6 +687,11 @@ export async function openCmpDiffComGraph(
         parentDir = findComputationDir(currentDir);
     }
 
+    if (!parentDir) {
+      vscode.window.showWarningMessage(t('pypto.computationDirNotFound'));
+      return;
+    }
+
     // 步骤4：在y中找包含passName的子文件夹z
     const parentDirEntries = fs.readdirSync(parentDir, { withFileTypes: true });
     const passDir = parentDirEntries.find(entry => entry.isDirectory() && entry.name.includes(passName));

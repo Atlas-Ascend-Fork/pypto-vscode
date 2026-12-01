@@ -484,6 +484,24 @@ describe('openCmpDiffComGraph', () => {
     vi.clearAllMocks();
   });
 
+  it('shows warning when computation dir not found', async () => {
+    vi.mocked(fs.readdirSync).mockImplementation(((dirPath: string) => {
+      if (!dirPath) {
+        const error = Object.assign(new Error(`ENOENT: no such file or directory, scandir '${dirPath}'`), {
+          code: 'ENOENT',
+          syscall: 'scandir',
+          path: dirPath,
+        });
+        throw error;
+      }
+      return [];
+    }) as any);
+
+    await expect(openCmpDiffComGraph('/test/graph.json', 'hash123', 'Pass_01', 'funcMagic')).resolves.toBeUndefined();
+    expect(window.showWarningMessage).toHaveBeenCalled();
+    expect(commands.executeCommand).not.toHaveBeenCalled();
+  });
+
   it('shows warning when pass directory not found', async () => {
     vi.mocked(fs.readdirSync).mockReturnValue([
       { name: 'other_dir', isDirectory: () => true },
