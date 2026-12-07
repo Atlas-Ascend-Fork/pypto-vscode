@@ -783,7 +783,7 @@ describe('PyPTO.ExecuteRemoteCommand handler', () => {
     await getRemoteHandler()();
 
     expect(mockExec).toHaveBeenCalledWith(
-      expect.stringContaining("remote_tool.sh exec --command 'mkdir -p /test/ws /home/tester/.pypto'"),
+      expect.stringContaining("--pull-dir '/test/ws,/home/tester/.pypto'"),
       expect.objectContaining({ timeout: 300000 }),
       expect.any(Function),
     );

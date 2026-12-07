@@ -20,6 +20,7 @@ import * as vscode from 'vscode';
 import { t } from 'i18next';
 import * as fs from 'fs';
 import * as path from 'path';
+import { quoteShellArg } from '../../utils/shell';
 
 interface ExecResult {
   success: boolean;
@@ -257,7 +258,8 @@ async function syncRemoteData(): Promise<void> {
       return;
     }
     const pyptoPath = `${userHome}/.pypto`;
-    const execCommand = `remote_tool.sh exec --no-sync --command 'mkdir -p ${pyptoPath}' --pull-dir '${pyptoPath}'`;
+    const mkdirCommand = `mkdir -p ${quoteShellArg(pyptoPath)}`;
+    const execCommand = `remote_tool.sh exec --no-sync --command ${quoteShellArg(mkdirCommand)} --pull-dir ${quoteShellArg(pyptoPath)}`;
     const progressTitle = t('pypto.remoteTool.syncing') ?? '';
     const result = await executeRemoteCommand(execCommand, progressTitle);
     showRemoteDataResult(result, execCommand);
@@ -287,8 +289,9 @@ export async function syncRunDataFiles(rundataJsonPath: string): Promise<{ allSy
     const { files: missingFiles, folders: missingFolders } = classifyPaths(missingPaths);
     
     const pullDir = missingPaths.join(',');
-    const mkdirPaths = missingPaths.map((fp) => path.dirname(fp)).join(' ');
-    const execCommand = `remote_tool.sh exec --no-sync --command 'mkdir -p ${mkdirPaths}' --pull-dir '${pullDir}'`;
+    const mkdirPaths = missingPaths.map((fp) => quoteShellArg(path.dirname(fp))).join(' ');
+    const mkdirCommand = `mkdir -p ${mkdirPaths}`;
+    const execCommand = `remote_tool.sh exec --no-sync --command ${quoteShellArg(mkdirCommand)} --pull-dir ${quoteShellArg(pullDir)}`;
     
     // 构建进度标题，区分文件和文件夹
     const progressTitle = buildSyncMessage(
