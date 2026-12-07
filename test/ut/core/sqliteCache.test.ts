@@ -353,7 +353,7 @@ describe('SQLiteCache', () => {
       await instance.clearCache();
 
       const newDeleteCalls = vi.mocked(vscode.workspace.fs.delete).mock.calls.length;
-      expect(newDeleteCalls - deleteCallCount).toBe(1);
+      expect(newDeleteCalls - deleteCallCount).toBe(0);
     });
   });
 

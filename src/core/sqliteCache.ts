@@ -276,7 +276,9 @@ export class SQLiteCache {
   public async clearCache(): Promise<void> {
     this.dispose();
     const bigDataDir = path.join(path.dirname(this.dbFile), 'bigData');
-    await vscode.workspace.fs.delete(vscode.Uri.file(bigDataDir), { recursive: true, useTrash: false });
+    if (existsSync(bigDataDir)) {
+      await vscode.workspace.fs.delete(vscode.Uri.file(bigDataDir), { recursive: true, useTrash: false });
+    }
     if (existsSync(this.dbFile)) {
       await vscode.workspace.fs.delete(vscode.Uri.file(this.dbFile));
     }
