@@ -6,7 +6,7 @@
 
 ##  操作步骤
 
-1. 在Visual Studio Code工作区，右键单击内存分布文件，在弹出的菜单中选择“PyPTO Toolkit：高级操作”，在展开的二级菜单中选择“PyPTO Toolkit：GM内存可视化”。
+1. 在Visual Studio Code工作区，右键单击 `memory_usage_visualization.json`，在弹出的菜单中选择“PyPTO Toolkit：高级操作”，在展开的二级菜单中选择“PyPTO Toolkit：GM内存可视化”。
 
 ![打开GM内存可视化](../figures/gm-memory-usage1.gif)
 
