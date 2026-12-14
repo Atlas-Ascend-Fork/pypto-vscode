@@ -80,7 +80,7 @@ pypto-vscode/
 | --- | --- | --- |
 | VSCode | >= 1.82.0 | [Download](https://code.visualstudio.com/download) |
 | Node.js | >= 22.13 | LTS version recommended |
-| npm | >= 11.0.0 | Installed with Node.js |
+| npm | >= 11.0.0 | Run `npm --version` and upgrade npm if it is below the minimum. [Node.js 22.13.0](https://nodejs.org/en/blog/release/v22.13.0) bundles npm 10.9.2. |
 
 ### Installation Steps
 

@@ -80,7 +80,7 @@ pypto-vscode/
 | --- | --- | --- |
 | VSCode | >= 1.82.0 | [下载](https://code.visualstudio.com/download) |
 | Node.js | >= 22.13 | 建议使用 LTS 版本 |
-| npm | >= 11.0.0 | 随 Node.js 安装 |
+| npm | >= 11.0.0 | 运行 `npm --version` 检查版本，低于要求时先升级 npm。[Node.js 22.13.0](https://nodejs.org/en/blog/release/v22.13.0) 附带 npm 10.9.2。 |
 
 ### 安装步骤
 
