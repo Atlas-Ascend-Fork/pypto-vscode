@@ -154,16 +154,16 @@ The coverage report shows Statements, Branches, Functions, and Lines coverage fo
 
 ### ESLint Code Check
 
-This project uses ESLint for code style checks, covering both the backend (TypeScript extension host) and frontend (Vue Webview).
+This project uses ESLint for code style checks, covering both the backend (TypeScript extension host) and frontend (Vue Webview). Run the following commands from the repository root.
 
 ```bash
 # Backend code check
 npm run lint:check        # Check only
 npm run lint              # Check and auto-fix
 
-# Frontend code check (in the media/vue-project directory)
-npm run lint:check        # Check only
-npm run lint              # Check and auto-fix
+# Frontend code check
+npm run lint:webview:check # Check only
+npm run lint:webview       # Check and auto-fix
 
 # Type check
 npm run check             # Backend + frontend type check

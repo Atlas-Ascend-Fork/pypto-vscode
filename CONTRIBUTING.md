@@ -154,16 +154,16 @@ npx vitest run test/ut --coverage
 
 ### ESLint 代码检查
 
-本项目使用 ESLint 进行代码风格检查，覆盖后端（TypeScript 扩展宿主）和前端（Vue Webview）两部分。
+本项目使用 ESLint 进行代码风格检查，覆盖后端（TypeScript 扩展宿主）和前端（Vue Webview）两部分。在仓库根目录执行以下命令。
 
 ```bash
 # 后端代码检查
 npm run lint:check        # 仅检查
 npm run lint              # 检查并自动修复
 
-# 前端代码检查（在 media/vue-project 目录下）
-npm run lint:check        # 仅检查
-npm run lint              # 检查并自动修复
+# 前端代码检查
+npm run lint:webview:check # 仅检查
+npm run lint:webview       # 检查并自动修复
 
 # 类型检查
 npm run check             # 后端 + 前端类型检查
