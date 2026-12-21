@@ -56,4 +56,4 @@ Run all three layers with one Webview build:
 npm test
 ```
 
-The project intentionally does not commit npm lockfiles. Use `npm install`, not `npm ci`.
+Before running the tests, install dependencies from the committed lockfiles. From the extension root, run `npm ci` and `npm ci --prefix media/vue-project`.
