@@ -150,7 +150,7 @@ export default {
    'editColor': '颜色',
    'editLabel': '自定义标签',
    'editInput': '请输入0-16位字符',
-   'connectionLevel': '配置泳道图最大显示层级(-1: 表示不使能)',
+   'connectionLevel': '配置泳道图任务依赖连线的最大层级（-1 显示全部层级，0 隐藏依赖连线）',
    'taskConnectionLevel':'任务连线层级',
    'shadingMode':'着色模式',
    'eventTask':'Task内容展示',

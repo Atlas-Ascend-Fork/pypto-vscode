@@ -150,7 +150,7 @@ export default {
     'editColor': 'color',
     'editLabel': 'custom tags',
     'editInput': 'Enter 0 to 16 characters',
-    'connectionLevel': 'configuration the max connection level on the swimlane(-1: disabled)',
+    'connectionLevel': 'Maximum task dependency depth in the swimlane (-1: show all levels, 0: hide dependency lines)',
     'taskConnectionLevel':'Task Connection Level',
     'shadingMode':'Shading Mode',
     'eventTask':'Task Content Display',

@@ -9,7 +9,7 @@
   "PyPTOToolkit.ZoomOut.description": "configuration the shortcut key for zooming out on the swimlane",
   "PyPTOToolkit.leftmove.description": "configuration the shortcut key for left move on the swimlane",
   "PyPTOToolkit.rightmove.description": "configuration the shortcut key for right move on the swimlane",
-  "PyPTOToolkit.connectionLevel.description": "configuration the max connection level on the swimlane(-1: disabled)",
+  "PyPTOToolkit.connectionLevel.description": "Maximum task dependency depth in the swimlane (-1: show all levels, 0: hide dependency lines)",
   "PyPTOToolkit.showPerformancePanel.description": "Whether to display the performance statistics panel by default when opening the swimlane graph.",
   "PyPTOToolkit.showIsMixMode.description": "Whether to set to mix mode by default when opening the swimlane graph.",
   "PyPTOToolkit.enableNativeLayout.description": "Use the native OGDF layout engine first for the compute graph (enabled by default). If it fails, fall back to the ELK layout automatically. Uncheck to use the ELK layout. Changing this setting clears the existing layout cache.",

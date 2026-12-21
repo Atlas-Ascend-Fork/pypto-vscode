@@ -9,7 +9,7 @@
   "PyPTOToolkit.ZoomOut.description": "配置泳道图缩小快捷键",
   "PyPTOToolkit.leftmove.description": "配置泳道图左移快捷键",
   "PyPTOToolkit.rightmove.description": "配置泳道图右移快捷键",
-  "PyPTOToolkit.connectionLevel.description": "配置泳道图最大显示层级(-1: 表示不使能)",
+  "PyPTOToolkit.connectionLevel.description": "配置泳道图任务依赖连线的最大层级（-1 显示全部层级，0 隐藏依赖连线）",
   "PyPTOToolkit.showPerformancePanel.description": "打开泳道图时是否默认显示性能统计面板",
   "PyPTOToolkit.showIsMixMode.description": "打开泳道图时是否默认为mix模式",
   "PyPTOToolkit.enableNativeLayout.description": "计算图优先使用本地原生(OGDF)布局引擎（默认开启），失败时自动回退ELK布局。取消勾选则使用ELK布局。切换该配置会自动清理已有布局缓存。",
