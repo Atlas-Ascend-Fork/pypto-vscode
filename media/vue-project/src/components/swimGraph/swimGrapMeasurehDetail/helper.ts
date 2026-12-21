@@ -137,13 +137,18 @@ const isEventInRange = (event: any, lineRangeStart: number, lineRangeEnd: number
   );
 };
 
-const collectPinnedEvents = (pinnedThreads: Map<any, any>, lineRangeStart: number, lineRangeEnd: number): any[] => {
+const collectPinnedEvents = (
+  pinnedThreads: Map<any, any>,
+  lineRangeStart: number,
+  lineRangeEnd: number,
+  swimDataManager: SwimDataManager
+): any[] => {
   const events: any[] = [];
   for (const [, pinnedData] of pinnedThreads.entries()) {
     const { thread } = pinnedData;
     for (const eventId of thread.eventIds) {
       const event = swimDataManager.getEventById(eventId);
-      if (isEventInRange(event, lineRangeStart, lineRangeEnd)) {
+      if (event && isEventInRange(event, lineRangeStart, lineRangeEnd)) {
         events.push(event);
       }
     }
@@ -335,7 +340,7 @@ export const measureEventSearch = (options: MeasureEventSearchOptions): number |
   let matchingEvents: any[];
   let yLayer: number;
   if (isPinnedArea) {
-    matchingEvents = collectPinnedEvents(pinnedThreads, lineRangeStart, lineRangeEnd);
+    matchingEvents = collectPinnedEvents(pinnedThreads, lineRangeStart, lineRangeEnd, swimDataManager);
     yLayer = pinnedYLayer;
   } else {
     // 起点优先使用 mousedown 时预解析的容器内相对坐标，避免拖拽过程中
