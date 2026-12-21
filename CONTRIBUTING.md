@@ -139,7 +139,7 @@ npx vitest run
 npx vitest run test/ut --coverage
 ```
 
-覆盖率报告显示 `src/` 下所有 TypeScript 文件的 Statements、Branches、Functions、Lines 覆盖率及未覆盖行号。
+覆盖率报告统计 `src/**/*.ts`，排除 `src/**/test/*` 和 `src/types/**/*.ts`，并显示 Statements、Branches、Functions、Lines 覆盖率及未覆盖行号。
 
 ### 编写新测试
 

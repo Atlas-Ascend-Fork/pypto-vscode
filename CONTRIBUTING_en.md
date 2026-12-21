@@ -139,7 +139,7 @@ npx vitest run
 npx vitest run test/ut --coverage
 ```
 
-The coverage report shows Statements, Branches, Functions, and Lines coverage for all TypeScript files under `src/`, along with uncovered line numbers.
+The coverage report shows Statements, Branches, Functions, and Lines coverage for `src/**/*.ts` excluding `src/**/test/*` and `src/types/**/*.ts`, along with uncovered line numbers.
 
 ### Writing New Tests
 
