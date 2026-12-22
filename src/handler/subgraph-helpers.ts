@@ -47,7 +47,7 @@ export function buildSubgraphQuery(
  * 返回 true 如果应用了结果，false 如果已有数据无需覆盖。
  */
 export function applyFailMagicResults(comGraphData: any, failMagicRes: any): boolean {
-  if (comGraphData.wrongRawMagicList && comGraphData.failOpMagicList) return false;
+  if (comGraphData.wrongRawMagicList && comGraphData.failOpMagicList && comGraphData.failMagicList) return false;
 
   if (!comGraphData.wrongRawMagicList && failMagicRes.accuType === 'brief') {
     comGraphData.wrongRawMagicList = Object.fromEntries(
@@ -57,7 +57,7 @@ export function applyFailMagicResults(comGraphData: any, failMagicRes: any): boo
   } else if (!comGraphData.failOpMagicList && failMagicRes.accuType === 'op') {
     comGraphData.failOpMagicList = failMagicRes.failMagicList;
     return true;
-  } else if (!comGraphData.failOpMagicList && failMagicRes.accuType === 'task') {
+  } else if (!comGraphData.failMagicList && failMagicRes.accuType === 'task') {
     comGraphData.failMagicList = failMagicRes.failMagicList;
     return true;
   }
