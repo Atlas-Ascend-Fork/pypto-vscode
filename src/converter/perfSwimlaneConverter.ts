@@ -131,21 +131,19 @@ export class PerfSwimlaneConverter {
     const seen = new Set<string>();
     
     for (const edge of edges) {
-      if (!edge.pred || !edge.succ) {
+      if (
+        edge.pred === undefined || edge.pred === null || edge.pred === '' ||
+        edge.succ === undefined || edge.succ === null || edge.succ === ''
+      ) {
         continue;
       }
-    
-      let pred = typeof edge.pred === 'number' ? edge.pred : parseInt(edge.pred);
-      let succ = typeof edge.succ === 'number' ? edge.succ : parseInt(edge.succ);
-    
-      if (pred < 0) {
-        pred = pred & ((1 << 64) - 1);
+
+      const pred = PerfSwimlaneConverter.normalizeTaskIdStatic(edge.pred);
+      const succ = PerfSwimlaneConverter.normalizeTaskIdStatic(edge.succ);
+      if (pred === null || succ === null) {
+        continue;
       }
-    
-      if (succ < 0) {
-        succ = succ & ((1 << 64) - 1);
-      }
-    
+
       const key = `${pred},${succ}`;
       if (seen.has(key)) {
         continue;
@@ -1118,15 +1116,10 @@ export class PerfSwimlaneConverter {
     return `r${ring}t${local}`;
   }
 
-  private normalizePto2TaskIdInt(taskId: number | bigint): number | null {
+  private static normalizeTaskIdStatic(taskId: number | bigint | string): number | null {
     try {
       const tid = typeof taskId === 'bigint' ? taskId : BigInt(taskId);
-      let unsigned: bigint;
-      if (tid < 0n) {
-        unsigned = tid & ((1n << 64n) - 1n);
-      } else {
-        unsigned = tid;
-      }
+      const unsigned = tid < 0n ? tid & ((1n << 64n) - 1n) : tid;
       if (unsigned > BigInt(Number.MAX_SAFE_INTEGER)) {
         return null;
       }
@@ -1134,6 +1127,10 @@ export class PerfSwimlaneConverter {
     } catch {
       return null;
     }
+  }
+
+  private normalizePto2TaskIdInt(taskId: number | bigint): number | null {
+    return PerfSwimlaneConverter.normalizeTaskIdStatic(taskId);
   }
 
   private funcIdToLetter(funcId: number): string {
