@@ -34,36 +34,36 @@
 
 <img src="https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/devkit/images/reportOverview.png" width="400">
 
-**表 1**  性能概览参数说明
+**表1**  性能概览参数说明
 
 |参数|说明|
 |--|--|
 |最大调度间隙|显示当前泳道图中最大的调度间隔值及其时间单位，展示调度间隔前的任务名称和调度间隔后的子任务名称，点击可跳转到对应任务|
 |任务最长耗时|显示当前泳道图中耗时最长的任务，包含数值、时间单位和任务列表，点击任务名称可跳转|
 |任务最短耗时|显示当前泳道图中耗时最短的任务，包含数值、时间单位和任务列表，点击任务名称可跳转|
-|AICore 端到端时间|去除 fake core 之外的AI核上的任务执行端到端时间|
+|AICore端到端时间|去除fake core之外的AI核上的任务执行端到端时间|
 |总耗时|所有任务执行的端到端时间|
 |iCache命中率|指令缓存命中率|
 |AICore Time|所有AICore泳道（AIC和AIV）中任务的总耗时|
 |AICore利用率|计算公式：AICore Time / (任务面板时间 * AICore泳道个数)|
 |Cube Cycles|Cube计算单元占用的时钟周期数|
 |Vector Cycles|Vector计算单元占用的时钟周期数|
-|AICPU 总耗时（仅端到端泳道图）|AICPU_CTRL、AICPU_SCHED泳道中所有节点持续时间之和|
-|AICPU 执行利用率（仅端到端泳道图）|所有kernel任务持续时间之和 / (时间轴总时长 * 这些任务所占泳道数)|
+|AICPU总耗时（仅端到端泳道图）|AICPU_CTRL、AICPU_SCHED泳道中所有节点持续时间之和|
+|AICPU执行利用率（仅端到端泳道图）|所有kernel任务持续时间之和 / (时间轴总时长 * 这些任务所占泳道数)|
 |头开销（仅端到端泳道图）|AIC(V)-{n}-SCHED{m}泳道中，按轮次看，每轮次中，最早开始的kernel任务前面的aicpu任务之和|
 |尾开销（仅端到端泳道图）|AIC(V)-{n}-SCHED{m}泳道中，按轮次看，每轮次中，最晚结束的kernel任务后面的aicpu任务之和|
 
 ### 耗时统计标签页
 
-耗时统计标签页仅对 Kernel 泳道图生效，提供按 Leaf 编号或语义标签分类的任务耗时统计功能。
+耗时统计标签页仅对Kernel泳道图生效，提供按Leaf编号或语义标签分类的任务耗时统计功能。
 
-### 按 Leaf 编号统计
+### 按Leaf编号统计
 
-选择"按 Leaf 编号"模式时，展示 Leaf 编号维度的耗时分布。
+选择"按Leaf编号"模式时，展示Leaf编号维度的耗时分布。
 
 <img src="https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/devkit/images/reportTimeLeafNo.png" width="400">
 
-**表 2**  按 Leaf 编号统计参数说明
+**表2**  按Leaf编号统计参数说明
 
 |参数|说明|
 |--|--|
@@ -75,7 +75,7 @@
 
  <img src="https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/devkit/images/reportTimeSemanticLabel.png" width="400">
 
-**表 3**  按语义标签统计参数说明
+**表3**  按语义标签统计参数说明
 
 |参数|说明|
 |--|--|
@@ -111,7 +111,7 @@
 
 在度量或框选完成后，右下方的搜索页面可根据条件搜索相关事件的性能数据。
 
-**表 4**  事件性能数据参数说明
+**表4**  事件性能数据参数说明
 
 |参数|说明|
 |--|--|

@@ -9,7 +9,7 @@
 
 ## 编译与执行PyPTO程序
 
-参考 [PyPTO 文档 - 快速入门](https://pypto.gitcode.com/tutorials/introduction/quick_start.html)
+参考 [PyPTO文档 - 快速入门](https://pypto.gitcode.com/tutorials/introduction/quick_start.html)
 
 ## 查看计算图
 

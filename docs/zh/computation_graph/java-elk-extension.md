@@ -20,7 +20,7 @@
 
 ## 安装
 
-1. 进入插件市场：点击编辑器最左侧活动栏中的 “扩展”图标，或者直接按下快捷键 Ctrl+Shift+X (Windows/Linux) 或 Command+Shift+X (Mac)。
+1. 进入插件市场：点击编辑器最左侧活动栏中的 “扩展”图标，或者直接按下快捷键Ctrl+Shift+X (Windows/Linux) 或Command+Shift+X (Mac)。
 
 2. 搜索插件：在顶部的搜索框中输入java-elk-extension。
 

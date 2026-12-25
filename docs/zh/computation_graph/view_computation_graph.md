@@ -22,7 +22,7 @@
     python3 examples/02_intermediate/operators/softmax/softmax.py
     ```
 
-3. 执行结束后，在$\{work\_path\}/output/output\_\*/目录（\*代表时间戳）下生成不同阶段的计算图文件（.json 格式）。
+3. 执行结束后，在$\{work\_path\}/output/output\_\*/目录（\*代表时间戳）下生成不同阶段的计算图文件（.json格式）。
 
     ```txt
     ├── program.json # 记录function name, semantic label等静态信息
@@ -66,7 +66,7 @@
 
     从图中可以看到，Tensor Shape和代码定义一致，且没有经过Tile展开。
 
-    **表 1**  Incast/Outcast节点参数说明<a id="table1"></a>
+    **表1**  Incast/Outcast节点参数说明<a id="table1"></a>
 
     |参数|说明|
     |--|--|
@@ -78,7 +78,7 @@
     |offset|当前Tensor在rawTensor内存中的偏移量，为整数数组。|
     |datatype|数据类型。|
 
-    **表 2**  Tensor节点参数说明<a id="table2"></a>
+    **表2**  Tensor节点参数说明<a id="table2"></a>
 
     |参数|说明|
     |--|--|
@@ -90,7 +90,7 @@
     |offset|当前Tensor在rawTensor内存中的偏移量，为整数数组。|
     |datatype|数据类型。|
 
-    **表 3**  Operation节点参数说明<a id="table3"></a>
+    **表3**  Operation节点参数说明<a id="table3"></a>
 
     |参数|说明|
     |--|--|
@@ -141,7 +141,7 @@
 - Incast/Outcast节点：数据源/数据结果节点，对应图中标号①，各参数解释参见[表1](#table1)。
 - 调用节点：带有fx标识，表示对Block Graph进行一次调用，对应图中标号②，各参数解释参见[表4](#table4)。双击调用节点，可以查看对应的Block Graph子图信息，了解具体的执行过程。
 
-    **表 4**  调用节点说明<a id="table4"></a>
+    **表4**  调用节点说明<a id="table4"></a>
 
     |参数|说明|
     |--|--|

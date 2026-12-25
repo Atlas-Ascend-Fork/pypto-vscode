@@ -14,7 +14,7 @@
 
     在Visual Studio Code侧边栏，单击![](../figures/zh-cn_image_0000002523427405.png)图标，打开PyPTO Toolkit，在运行结果界面中，单击“结果总览”。
 
-    **图 1**  控制流图  
+    **图1**  控制流图  
     ![](../figures/workflow_graph.png "控制流图")
 
     控制流图中展示LOOP（循环节点）、IF（分支判断节点），以及PATH节点，及对应的执行关系。
@@ -29,7 +29,7 @@
 
     单击LOOP名称右侧的代码预览图标，可以预览对应的代码片段，并且可以通过单击“分屏查看”进一步查看源代码。
 
-    **图 2**  查看代码片段  
+    **图2**  查看代码片段  
     
     ![](../figures/zh-cn_image_0000002533948285.png)
 
@@ -37,15 +37,15 @@
 
     鼠标悬浮在IF节点，可查看该IF节点的条件表达式。
 
-    **图 3**  查看IF节点条件表达式  
+    **图3**  查看IF节点条件表达式  
     ![](../figures/if_condition_expression.png "查看IF节点条件表达式")
 
 4. 查看PATH节点。
 
-    **图 4**  PATH节点  
+    **图4**  PATH节点  
     ![](../figures/path_node.png "PATH节点")
 
-    **表 1**  PATH节点参数说明
+    **表1**  PATH节点参数说明
 
     |参数|说明|
     |--|--|
@@ -56,5 +56,5 @@
 
     下面对上表中的参数进行具体解释，如[图5](#fig5)所示，如果在PATH0节点下有leaf1、leaf2、leaf3三个函数，其中leaf1被PATH0调用2次，leaf2被PATH0调用4次，leaf3被PATH0调用1次，又被PATH1调用3次。总计，PATH0中的函数个数为3个，PATH0的调用次数为7次，PATH0内的leaf1、leaf2、leaf3的总调用次数为10次。特别说明：leaf3属于PATH0，因此PATH1的leaf函数个数只有1个，即leaf4。
 
-    **图 5**  调用关系说明<a id="fig5"></a>  
+    **图5**  调用关系说明<a id="fig5"></a>  
     ![](../figures/invoke_relation.png "调用关系说明")

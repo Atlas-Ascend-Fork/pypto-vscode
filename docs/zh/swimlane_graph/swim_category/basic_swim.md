@@ -16,7 +16,7 @@
     )
     ```
 
-2. 在 PyPTO 主仓根目录重新执行已开启采集的算子示例：
+2. 在PyPTO主仓根目录重新执行已开启采集的算子示例：
 
     ```bash
     python3 examples/02_intermediate/operators/softmax/softmax.py
@@ -56,17 +56,17 @@
 
     区域④：节点依赖信息，详细请参见[表3](#table3)。
 
-    **表 1**  区域①参数说明<a id="table1"></a>
+    **表1**  区域①参数说明<a id="table1"></a>
 
     |参数|说明|
     |--|--|
     |名称|节点名称包含任务名称以及语义标签，例如0-4-25-0-0(MatMul)。<br/>第1、2、4位数字0-4-0为该任务编号，也是该任务的唯一标识。三个数字分别表示：seqNo、task's rootFunction part、task's opIndex part。<br/>第3、5位数字25-0标识该任务执行的内容，即rootIndex和psgId in this root。<br/>MatMul为语义标签名称，当PyPTO程序代码中使用pypto.set_semantic_label接口设置自定义语义标签时展示。|
-    |Leaf 编号|节点所在的同构子图的ID，不同任务节点可能归属同一个同构子图。|
+    |Leaf编号|节点所在的同构子图的ID，不同任务节点可能归属同一个同构子图。|
     |Start|开始时间|
     |Duration|持续时间|
     |命中率|缓存命中率|
 
-    **表 2**  区域②参数说明<a id="table2"></a>
+    **表2**  区域②参数说明<a id="table2"></a>
 
     |参数|说明|
     |--|--|
@@ -79,7 +79,7 @@
     |seqNo|表示第几个stitched function。|
     |taskId|表示第seqNo个stitched function内的第几个root以及第几个call|
 
-    **表 3**  区域④参数说明<a id="table3"></a>
+    **表3**  区域④参数说明<a id="table3"></a>
 
     |参数|说明|
     |--|--|
@@ -90,7 +90,7 @@
 
 4. 通过鼠标滚轮纵向移动泳道图，可以在页面底部看到性能指标阶梯图。<a id="step4"></a>
 
-    **表 4**  泳道图性能指标阶梯数据参数说明
+    **表4**  泳道图性能指标阶梯数据参数说明
 
     |参数|说明|
     |--|--|

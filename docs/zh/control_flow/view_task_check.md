@@ -14,7 +14,7 @@
 
 在运行结果界面中，单击`Task Check`按钮，打开TaskCheck页面。程序将自动导入Task粒度精度对比数据，导入成功后，左侧Compare List区域会显示可解析的Task粒度精度对比数据列表。
 
-**图 1**  `Task Check`按钮位置
+**图1**  `Task Check`按钮位置
 ![](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/devkit/images/taskcheck_1.gif)
 <br />
 
@@ -25,7 +25,7 @@
 - **未解析的数据项**：点击后弹出解析对话框。单击`开始解析`按钮启动解析过程，解析完成后，右侧将显示Diff视图并更新数据项状态。初始未解析的数据项无状态标识，解析完成后状态更新为`PASS`或`x FAIL`（x表示差异数量，例如：有5个差异时显示为`5 FAIL`）。
 - **已解析的数据项**：点击后直接在右侧显示Diff视图。
 
-**图 2**  Diff视图展示效果
+**图2**  Diff视图展示效果
 ![](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/devkit/images/taskcheck_2.gif)
 <br />
 
@@ -45,7 +45,7 @@ Diff视图提供以下功能：
 - 支持自定义排序和单列排序
 - 点击跳转按钮，可跳转到对应的计算图（左侧数据）或泳道图（右侧数据）
 
-**图 3**  Diff视图及精度结果详情
+**图3**  Diff视图及精度结果详情
 ![](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/devkit/images/taskcheck_3.gif)
 
 ### 步骤四：跳转到计算图或泳道图
@@ -57,6 +57,6 @@ Diff视图提供以下功能：
 
 通过跳转功能，开发者可以在计算图或泳道图中进一步分析精度问题的根因。
 
-**图 4**  跳转到计算图或泳道图
+**图4**  跳转到计算图或泳道图
 ![](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/devkit/images/taskcheck_4.gif)
 <br />
