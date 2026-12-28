@@ -131,18 +131,43 @@ function getNodeName(node: ProSwimlaneNode): string {
   return node.name ?? '';
 }
 
+const PRO_LANE_MICROSECONDS_TO_NANOSECONDS = 1000;
+
+/**
+ * 事件行分配使用整数纳秒时间：模型节点以小数微秒提供 ts / dur，先按单图 process.ts 的口径
+ * 取整为纳秒（dur 单独取整，结束时间为 start + dur），首尾相接的节点时间精确相等。
+ * 只有行分配使用该时间，事件自身的 startTime / endTime 及显示、选择、时段框仍沿用微秒。
+ */
+function getLaneTimes(event: ProChartEvent): { start: number; duration: number } {
+  return {
+    start: Math.round(event.startTime * PRO_LANE_MICROSECONDS_TO_NANOSECONDS),
+    duration: Math.round(event.duration * PRO_LANE_MICROSECONDS_TO_NANOSECONDS),
+  };
+}
+
 function assignEventLines(events: ProChartEvent[]): number {
-  const sorted = [...events].sort((a, b) => a.startTime - b.startTime || b.duration - a.duration);
+  const laneEvents = events
+    .map((event) => ({ event, ...getLaneTimes(event) }))
+    .sort((a, b) => a.start - b.start);
   const laneEnds: number[] = [];
-  for (const event of sorted) {
-    let lane = laneEnds.findIndex((end) => end <= event.startTime);
+  for (const item of laneEvents) {
+    const end = item.start + item.duration;
+    let lane = -1;
+    for (let i = 0; i < laneEnds.length; i++) {
+      if (item.duration === 0 && item.start === laneEnds[i]) {
+        continue;
+      }
+      if (item.start >= laneEnds[i]) {
+        lane = i;
+        laneEnds[i] = end;
+        break;
+      }
+    }
     if (lane === -1) {
       lane = laneEnds.length;
-      laneEnds.push(event.endTime);
-    } else {
-      laneEnds[lane] = event.endTime;
+      laneEnds.push(end);
     }
-    event.line = lane;
+    item.event.line = lane;
   }
   return Math.max(1, laneEnds.length);
 }

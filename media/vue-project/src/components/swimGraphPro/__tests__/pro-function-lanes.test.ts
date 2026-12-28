@@ -76,6 +76,91 @@ describe('pro function lane visibility', () => {
 });
 
 
+function createContiguousFunctionModel(): ProSwimlaneModel {
+  const events = [
+    { layer: 'function' as const, functionId: 12, name: 'softmax_tile_group_kernel', ts: 2.392, dur: 1.649, codeRefs: [], instructionIds: [] },
+    { layer: 'function' as const, functionId: 13, name: 'tile_id=15', ts: 4.041, dur: 0.006, codeRefs: [], instructionIds: [] },
+    { layer: 'function' as const, functionId: 14, name: 'softmax_tile_group_kernel', ts: 4.047, dur: 0.946, codeRefs: [], instructionIds: [] },
+    { layer: 'function' as const, functionId: 15, name: 'tile_id=111', ts: 4.999, dur: 0.947, codeRefs: [], instructionIds: [] },
+  ];
+  return {
+    format: 'pypto-pro',
+    contractVersion: 1,
+    codeFiles: [],
+    dependencies: [],
+    stats: { subcores: 1, tracks: 1, functions: 4, slices: 0, instructions: 0, gaps: 0, dependencies: 0, codeFiles: 0 },
+    subcores: [{
+      pid: 'core1.veccore1',
+      name: 'core1.veccore1',
+      tracks: [{ tid: 'fn', name: 'softmax_tile_group_kernel', kind: 'function', events }],
+    }],
+  };
+}
+
+function createOverlappingFunctionModel(): ProSwimlaneModel {
+  return {
+    format: 'pypto-pro',
+    contractVersion: 1,
+    codeFiles: [],
+    dependencies: [],
+    stats: { subcores: 1, tracks: 1, functions: 2, slices: 0, instructions: 0, gaps: 0, dependencies: 0, codeFiles: 0 },
+    subcores: [{
+      pid: 'core0.veccore0',
+      name: 'core0.veccore0',
+      tracks: [{
+        tid: 'fn', name: 'fn', kind: 'function',
+        events: [
+          { layer: 'function', functionId: 1, name: 'fn-a', ts: 0, dur: 1, codeRefs: [], instructionIds: [] },
+          { layer: 'function', functionId: 2, name: 'fn-b', ts: 0.5, dur: 1, codeRefs: [], instructionIds: [] },
+        ],
+      }],
+    }],
+  };
+}
+
+function createOutOfOrderOverlapModel(): ProSwimlaneModel {
+  return {
+    format: 'pypto-pro',
+    contractVersion: 1,
+    codeFiles: [],
+    dependencies: [],
+    stats: { subcores: 1, tracks: 1, functions: 2, slices: 0, instructions: 0, gaps: 0, dependencies: 0, codeFiles: 0 },
+    subcores: [{
+      pid: 'core0.veccore0',
+      name: 'core0.veccore0',
+      tracks: [{
+        tid: 'fn', name: 'fn', kind: 'function',
+        events: [
+          { layer: 'function', functionId: 1, name: 'late', ts: 0.5, dur: 1, codeRefs: [], instructionIds: [] },
+          { layer: 'function', functionId: 2, name: 'early', ts: 0, dur: 2, codeRefs: [], instructionIds: [] },
+        ],
+      }],
+    }],
+  };
+}
+
+function createZeroDurationBoundaryModel(): ProSwimlaneModel {
+  return {
+    format: 'pypto-pro',
+    contractVersion: 1,
+    codeFiles: [],
+    dependencies: [],
+    stats: { subcores: 1, tracks: 1, functions: 3, slices: 0, instructions: 0, gaps: 0, dependencies: 0, codeFiles: 0 },
+    subcores: [{
+      pid: 'core0.veccore0',
+      name: 'core0.veccore0',
+      tracks: [{
+        tid: 'fn', name: 'fn', kind: 'function',
+        events: [
+          { layer: 'function', functionId: 1, name: 'first', ts: 0, dur: 1, codeRefs: [], instructionIds: [] },
+          { layer: 'function', functionId: 2, name: 'zero-at-boundary', ts: 1, dur: 0, codeRefs: [], instructionIds: [] },
+          { layer: 'function', functionId: 3, name: 'second', ts: 1, dur: 1, codeRefs: [], instructionIds: [] },
+        ],
+      }],
+    }],
+  };
+}
+
 function createColorModel(): ProSwimlaneModel {
   return {
     format: 'pypto-pro',
@@ -267,5 +352,52 @@ describe('pro functionId colors and slice segments', () => {
     expect(implicitGap.color).toEqual(PRO_NO_FUNCTION_COLOR);
     expect(implicitGap.args.function_id).toBeUndefined();
     expect(noFunctionInstruction.color).toEqual(PRO_NO_FUNCTION_COLOR);
+  });
+});
+
+
+describe('pro chart event line assignment', () => {
+  it('assigns consecutive function events to one row after integer nanosecond normalization', () => {
+    const chart = buildProChartData(createContiguousFunctionModel(), 'pipeline');
+    const process = chart.data.processes.proPipeline0;
+    const thread = Array.from(process.threads.values()).find((item) => item.kind === 'function')!;
+    expect(thread.events.map((event) => event.line)).toEqual([0, 0, 0, 0]);
+    expect(chart.data.lane2line[`proPipeline0@${thread.tid}`]).toBe(1);
+  });
+
+  it('keeps event times and chart time range in microseconds for display and selection', () => {
+    const chart = buildProChartData(createContiguousFunctionModel(), 'pipeline');
+    const process = chart.data.processes.proPipeline0;
+    const events = Array.from(process.threads.values()).find((item) => item.kind === 'function')!.events;
+    expect(chart.data.tsScale).toBe(1);
+    expect(chart.data.timeInfo).toEqual({ minTime: 2.392, maxTime: 5.946 });
+    expect(events.map((event) => [event.startTime, event.endTime])).toEqual([
+      [2.392, 4.041],
+      [4.041, 4.047000000000001],
+      [4.047, 4.992999999999999],
+      [4.999, 5.946],
+    ]);
+  });
+
+  it('still assigns separate rows to genuinely overlapping events', () => {
+    const chart = buildProChartData(createOverlappingFunctionModel(), 'pipeline');
+    const process = chart.data.processes.proPipeline0;
+    const thread = Array.from(process.threads.values()).find((item) => item.kind === 'function')!;
+    expect(thread.events.map((event) => event.line)).toEqual([0, 1]);
+    expect(chart.data.lane2line[`proPipeline0@${thread.tid}`]).toBe(2);
+  });
+
+  it('assigns rows in ascending start order when track events are not sorted', () => {
+    const chart = buildProChartData(createOutOfOrderOverlapModel(), 'pipeline');
+    const process = chart.data.processes.proPipeline0;
+    const events = Array.from(process.threads.values()).find((item) => item.kind === 'function')!.events;
+    expect(events.map((event) => [event.args.function_id, event.line])).toEqual([[1, 1], [2, 0]]);
+  });
+
+  it('matches the single-graph zero-duration boundary rule', () => {
+    const chart = buildProChartData(createZeroDurationBoundaryModel(), 'pipeline');
+    const process = chart.data.processes.proPipeline0;
+    const events = Array.from(process.threads.values()).find((item) => item.kind === 'function')!.events;
+    expect(events.map((event) => [event.args.function_id, event.line])).toEqual([[1, 0], [2, 1], [3, 0]]);
   });
 });
