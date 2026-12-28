@@ -18,7 +18,16 @@ const path = require('path');
 const envFile = path.join(__dirname, '..', 'src', 'env.ts');
 const content = fs.readFileSync(envFile, 'utf-8');
 
-if (content.includes('IS_DEBUG = true')) {
+const ts = require('typescript');
+const source = ts.createSourceFile(envFile, content, ts.ScriptTarget.Latest);
+const debugEnabled = source.statements.some(statement =>
+  ts.isVariableStatement(statement) && statement.declarationList.declarations.some(declaration =>
+    ts.isIdentifier(declaration.name) && declaration.name.text === 'IS_DEBUG' &&
+    declaration.initializer?.kind === ts.SyntaxKind.TrueKeyword
+  )
+);
+
+if (debugEnabled) {
   process.stderr.write('\x1b[31mERROR: Cannot publish in DEBUG mode!\x1b[0m\n');
   process.stderr.write('\x1b[31mPlease change IS_DEBUG to false in src/env.ts before publishing.\x1b[0m\n');
   process.exit(1);
