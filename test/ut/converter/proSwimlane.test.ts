@@ -26,6 +26,7 @@ import {
   type ProSliceNode,
 } from '../../../src/converter/proSwimlaneModel';
 import {
+  canUseFastJsonProSwimlaneParse,
   isProSwimlaneFile,
   isProSwimlaneHeadText,
   loadProSwimlaneModel,
@@ -223,5 +224,70 @@ describe('proSwimlaneReader', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it('builds the same model from the JSON fast path and the stream path', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pypto-pro-swimlane-'));
+    try {
+      const events = makeEvents();
+      const file = join(dir, 'pipeline.instructions.perfetto.json');
+      await writeFile(file, JSON.stringify({ displayTimeUnit: 'ns', traceEvents: events, pypto_kernel: 'foo' }), 'utf8');
+
+      let parseMode: string | undefined;
+      let eventCount = 0;
+      const fastModel = await loadProSwimlaneModel(file, {
+        onParseMode: (mode) => { parseMode = mode; },
+        onEvent: (_event, count) => { eventCount = count; },
+      });
+      expect(parseMode).toBe('json');
+      expect(eventCount).toBe(events.length);
+
+      const streamedEvents: any[] = [];
+      await streamProSwimlaneEvents(file, (event) => streamedEvents.push(event));
+      expect(streamedEvents).toEqual(events);
+      const streamModel = buildProSwimlaneModel(streamedEvents);
+      expect(fastModel).toEqual(streamModel);
+      expect(fastModel.stats).toEqual({
+        subcores: 2, tracks: 3, functions: 1, slices: 1, instructions: 2, gaps: 1, dependencies: 1, codeFiles: 2,
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to the stream path when JSON.parse fails', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pypto-pro-swimlane-'));
+    try {
+      const file = join(dir, 'broken.json');
+      await writeFile(file, '{"traceEvents":[', 'utf8');
+      let parseMode: string | undefined;
+      await expect(loadProSwimlaneModel(file, { onParseMode: (mode) => { parseMode = mode; } }))
+        .rejects.toThrow();
+      expect(parseMode).toBe('stream');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to the stream path when the JSON structure is invalid', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pypto-pro-swimlane-'));
+    try {
+      const file = join(dir, 'not-pro.json');
+      await writeFile(file, JSON.stringify({ displayTimeUnit: 'ns', traceEvents: 'not-an-array' }), 'utf8');
+      let parseMode: string | undefined;
+      await expect(loadProSwimlaneModel(file, { onParseMode: (mode) => { parseMode = mode; } }))
+        .rejects.toThrow('Top-level object should be an array.');
+      expect(parseMode).toBe('stream');
+      await expect(streamProSwimlaneEvents(file, () => undefined)).rejects.toThrow('Top-level object should be an array.');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('requires the fast JSON path to stay below the V8 string safety limit', () => {
+    expect(canUseFastJsonProSwimlaneParse(500 * 1024 * 1024)).toBe(true);
+    expect(canUseFastJsonProSwimlaneParse(500 * 1024 * 1024 + 1)).toBe(false);
+    expect(canUseFastJsonProSwimlaneParse(1_581_493_534)).toBe(false);
+    expect(canUseFastJsonProSwimlaneParse(Number.MAX_SAFE_INTEGER)).toBe(false);
   });
 });
