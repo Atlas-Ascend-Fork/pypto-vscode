@@ -51,8 +51,14 @@ export class EventRender {
       ctx.setTransform(viewState.pixelScale, 0, 0, devicePixelRatio, viewState.pixelOffsetX, 0);
     }
     
+    // pro 选中边框独立于 x/y 各向异性变换，始终按固定 CSS 像素线宽绘制，
+    // 并放到填充/functionSegments/hatch 之后，避免被事件内部色带遮住。
+    const independentStroke = !!this.deps.proSelection?.active;
+    const independentStrokes: Array<{ x: number; y: number; w: number; h: number; color: string }> = [];
     let hatchPattern: CanvasPattern | null | undefined;
     const hatchRects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    // 连续同色事件复用 fillStyle，矩形直接走 fillRect。
+    let lastFillStyle: string | null = null;
     for (const drawData of eventDatas) {
       if (!drawData) {
         continue;
@@ -74,22 +80,82 @@ export class EventRender {
         width = drawData.eventWidth;
       }
 
-      ctx.fillStyle = isDimmed ? colorCfg.eventRectNoColor : drawData.rectColor;
-      ctx.strokeStyle = drawData.strokeColor;
-      ctx.beginPath();
+      const fillStyle = isDimmed ? colorCfg.eventRectNoColor : drawData.rectColor;
+      if (fillStyle !== lastFillStyle) {
+        ctx.fillStyle = fillStyle;
+        lastFillStyle = fillStyle;
+      }
       if (useHighPrecision) {
         const x = drawData.rectX * viewState.pixelScale + viewState.pixelOffsetX;
-        let y = isPinned ? drawData.pinnedEventY * devicePixelRatio : drawData.rectY * devicePixelRatio;
-        const w = width * viewState.pixelScale;
-        const h = drawData.height * devicePixelRatio;
-        ctx.rect(x, y, w, h);
+        const y = isPinned ? drawData.pinnedEventY * devicePixelRatio : drawData.rectY * devicePixelRatio;
+        ctx.fillRect(x, y, width * viewState.pixelScale, drawData.height * devicePixelRatio);
       } else {
-        let drawY = isPinned ? drawData.pinnedEventY : drawData.rectY;
-        ctx.rect(drawData.rectX, drawY, width, drawData.height);
+        const drawY = isPinned ? drawData.pinnedEventY : drawData.rectY;
+        ctx.fillRect(drawData.rectX, drawY, width, drawData.height);
       }
-      ctx.fill();
-      if (drawData.strokeColor && width * viewState.scale > 10) {
-        ctx.stroke();
+      if (drawData.strokeColor) {
+        if (independentStroke) {
+          const drawY = isPinned ? drawData.pinnedEventY : drawData.rectY;
+          independentStrokes.push({
+            x: drawData.rectX * viewState.pixelScale + viewState.pixelOffsetX,
+            y: drawY * devicePixelRatio,
+            w: width * viewState.pixelScale,
+            h: drawData.height * devicePixelRatio,
+            color: drawData.strokeColor,
+          });
+        } else if (width * viewState.scale > 10) {
+          ctx.strokeStyle = drawData.strokeColor;
+          ctx.beginPath();
+          if (useHighPrecision) {
+            const x = drawData.rectX * viewState.pixelScale + viewState.pixelOffsetX;
+            const y = isPinned ? drawData.pinnedEventY * devicePixelRatio : drawData.rectY * devicePixelRatio;
+            ctx.rect(x, y, width * viewState.pixelScale, drawData.height * devicePixelRatio);
+          } else {
+            const drawY = isPinned ? drawData.pinnedEventY : drawData.rectY;
+            ctx.rect(drawData.rectX, drawY, width, drawData.height);
+          }
+          ctx.stroke();
+        }
+      }
+      const functionSegments = drawData.functionSegments;
+      if (Array.isArray(functionSegments) && functionSegments.length > 0) {
+        const renderStart = drawData.renderStartTime;
+        const renderEnd = drawData.renderEndTime;
+        if (Number.isFinite(renderStart) && Number.isFinite(renderEnd) && renderEnd > renderStart) {
+          const segmentState = drawData.stripState === 'light' ? 'light' : 'base';
+          const stripHeight = Math.max(2, Math.min(4, drawData.height * 0.25));
+          for (const segment of functionSegments) {
+            const start = Math.max(segment.startTime, renderStart);
+            const end = Math.min(segment.endTime, renderEnd);
+            if (!(end > start)) {
+              continue;
+            }
+            const segmentX = drawData.rectX + ((start - renderStart) / (renderEnd - renderStart)) * width;
+            const segmentWidth = ((end - start) / (renderEnd - renderStart)) * width;
+            if (!(segmentWidth > 0)) {
+              continue;
+            }
+            if (isDimmed || drawData.stripState === 'dim') {
+              ctx.fillStyle = colorCfg.eventRectNoColor;
+            } else {
+              const themeColor = this.deps.isDarkTheme?.value ? segment.color?.dark : segment.color?.light;
+              ctx.fillStyle = themeColor?.[segmentState] ?? drawData.rectColor;
+            }
+            if (useHighPrecision) {
+              const drawY = isPinned ? drawData.pinnedEventY : drawData.rectY;
+              ctx.fillRect(
+                segmentX * viewState.pixelScale + viewState.pixelOffsetX,
+                (drawY + drawData.height - stripHeight) * devicePixelRatio,
+                segmentWidth * viewState.pixelScale,
+                stripHeight * devicePixelRatio,
+              );
+            } else {
+              const drawY = isPinned ? drawData.pinnedEventY : drawData.rectY;
+              ctx.fillRect(segmentX, drawY + drawData.height - stripHeight, segmentWidth, stripHeight);
+            }
+          }
+        }
+        lastFillStyle = null;
       }
       if (drawData.isAicpu) {
         if (hatchPattern === undefined) {
@@ -111,6 +177,18 @@ export class EventRender {
       ctx.fillStyle = hatchPattern;
       for (const rect of hatchRects) {
         ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      }
+      ctx.restore();
+    }
+    if (independentStrokes.length > 0) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.lineWidth = devicePixelRatio;
+      for (const stroke of independentStrokes) {
+        ctx.strokeStyle = stroke.color;
+        ctx.beginPath();
+        ctx.rect(stroke.x, stroke.y, stroke.w, stroke.h);
+        ctx.stroke();
       }
       ctx.restore();
     }

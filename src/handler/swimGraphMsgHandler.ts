@@ -34,7 +34,7 @@ import { hismartliteEx } from '../hismarliteEx';
 import { useService } from '../services';
 import { getSwimGraphParsedInfoStore, swimGraphPasedInfoCache } from '../core/swimSqlInit';
 import { FormatValidator, PerfSwimlaneConverter } from '../converter';
-import { readFirstNLines } from '../utils/file-system';
+import { readFileHeadText } from '../converter/proSwimlaneReader';
 
 const CACHE_LARGE_FILE_SIZE = 500;
 
@@ -139,10 +139,13 @@ export abstract class SwimGraphMsgHandler {
       config['kernelColorRending'] = colorRending;
       config['hashOrderRending'] = hashOrderRending;
       if (!server.query || server.query.isPerfSwim === undefined || server.query.isMsProf === undefined) {
-        const content = ((await readFirstNLines(swimPath, 10)) as string[]).join('');
+        // 现有泳道图（perf/msProf/merged）的格式判定按头部 64KB 进行：单行 JSON 按行读取会把整文件读入内存。
+        // 现有格式关键字（traceEvents/tasks/pid）按约定位于头部 64KB 内；openView 入口通常带 isPerfSwim/isMsProf 标志，
+        // 此兜底分支仅在现有入口/异常路径走到。pro 文件由 openView 分流到 swimGraphPro，不会走这里。
+        const content = (await readFileHeadText(swimPath)).replace(/^\uFEFF/, '');
         server.query = {};
         server.query.isPerfSwim = !content.includes('traceEvents') && !content.includes('pid');
-        server.query.isMsProf = content.charAt(0) === '[' && content.includes('pid');
+        server.query.isMsProf = content.trimStart().charAt(0) === '[' && content.includes('pid');
       }
       const eventToLocate = this.consumeEventToLocate();
       return {

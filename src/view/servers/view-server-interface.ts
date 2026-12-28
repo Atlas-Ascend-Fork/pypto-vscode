@@ -14,6 +14,10 @@
  */
 import { accuFilePathData } from '../../core/sqliteCache';
 import { ViewServer } from '../../core/view/view-server';
+import type { ProCodeKind } from '../../converter/proSwimlaneModel';
+import type { ProSwimDataPackage } from '../../converter/proSwimlaneProtocol';
+// 扩展进程里 ReadableStream 同时有 DOM/Node 两套类型，这里显式用 stream/web 与 swim-graph-pro-server 的 toWeb 对齐
+import type { ReadableStream as NodeWebReadableStream } from 'stream/web';
 export type IComApis =
   | 'askLayout'
   | 'renderLayout'
@@ -515,4 +519,42 @@ export interface ITaskCheckViewServer extends ViewServer<ITaskCheckApis, ITaskCh
     seqNo: number;
     taskId: number;
   }) => Promise<void>;
+}
+
+// pypto-pro 三层泳道图视图服务（T03/T06）。前端通过 useViewServer<IProViewServer> 访问，
+// 方法走流式/普通消息通道，refs 由后端 setRef 推送。
+export type IProApis =
+  | 'getInitialData'
+  | 'getProSwimData'
+  | 'getOtherData'
+  | 'getCodeFile';
+
+export type IProRefs = {
+  returnSwimPro: unknown;
+  noSwimFile: unknown;
+  dataError: unknown;
+  performanceWarn: unknown;
+  proParseProgress: unknown;
+};
+
+/** 源码/CCE 文件读取结果（T05/T16 溯源页签的读文件接口契约）。 */
+export interface ProCodeFileReadResult {
+  file: string;
+  kind: ProCodeKind;
+  exists: boolean;
+  /** 读取成功时的文件内容；不存在/失败时为空。 */
+  content?: string;
+  /** 文件超过大小上限，只返回元信息。TODO(T16)：改为分片/行区间读取。 */
+  truncated?: boolean;
+  error?: string;
+}
+
+export interface IProViewServer extends ViewServer<IProApis, IProRefs> {
+  /** 初始数据：swimPath / 标题等元信息（经 returnSwimPro ref 推送）。 */
+  getInitialData: () => Promise<void>;
+  /** pro 模型分片包流（见 converter/proSwimlaneProtocol）。 */
+  getProSwimData: () => Promise<NodeWebReadableStream<ProSwimDataPackage>>;
+  getOtherData: () => Promise<{ swimPath: string; title: string; fileSize: number } | undefined>;
+  /** 溯源页签读取单个源码/CCE 文件（T05；前端下拉列表直接取自模型 codeFiles）。 */
+  getCodeFile: (message: { paramObj?: { file: string } } | { file: string }) => Promise<ProCodeFileReadResult>;
 }

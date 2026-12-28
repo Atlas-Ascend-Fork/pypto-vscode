@@ -13,7 +13,7 @@
  * limitations under the License.
  -->
 <template>
-  <!-- 联动锁定态隐藏依赖画布：避免异步清理晚于重绘时旧依赖线闪现 -->
+  <!-- 联动锁定态隐藏依赖画布：避免异步清理晚于重绘时残留的依赖线闪现 -->
   <canvas
     ref="globalConnectionCanvas"
     class="global-connection-canvas"
@@ -26,13 +26,15 @@
 import { ref, onMounted, onUnmounted, inject, watch, nextTick } from 'vue';
 import { throttle } from 'lodash-es';
 import { COLOR_CFG, DEP_MODE, drawArrow, eventTextSize, getFontStyle } from '../swimGraphUtils';
-import SwimDataManager, { swimDataManager } from '../swimData';
+import { useSwimDataManager } from '../swimGraphInstance';
 import { EventRender } from './render/eventRender';
 import { getEventColor } from './render/utils';
 import { calcResolution } from './render/mipmapRender';
 import { canvasPool } from '../render/canvasPool';
 const { isDarkTheme } = inject('root');
 const { isLockStatus } = inject('swimGraphState', {});
+// 多图视图提供独立数据管理器；未提供注入时使用模块级单例。
+const swimDataManager = useSwimDataManager();
 const props = defineProps({
   containerWidth: {
     type: Number,
@@ -65,7 +67,8 @@ const {
   isPerfSwim,
   isMaxSchedule,
   highlightedPaths,
-  isFromPerformanceClick
+  isFromPerformanceClick,
+  proDependencyEdges
 } = swimGraphState;
 const swimGraphMethods = inject('swimGraphMethods');
 const {
@@ -136,8 +139,11 @@ const initCanvas = () => {
   if (!canvas) {
     return;
   }
-  const eles = document.getElementsByClassName('processes-container');
-  const [containerEle] = eles;
+  // 双图会同时存在多个 processes-container，优先取当前画布所在容器内的那一个。
+  const scopedContainerEle = canvas
+    .closest('.pro-chart-process-container, .swimlane-container')
+    ?.querySelector('.processes-container');
+  const containerEle = scopedContainerEle ?? document.getElementsByClassName('processes-container')[0];
   if (!containerEle) {
     return;
   }
@@ -221,12 +227,15 @@ const drawDep = (event) => {
   } catch (error) {
     level = 1;
   }
-  const edgesToDraw = collectEdges(
-    event.id,
-    swimDataManager.eventMap,
-    mode,
-    level
-  );
+  const proEdges = proDependencyEdges?.value;
+  const edgesToDraw = Array.isArray(proEdges)
+    ? proEdges.map(([fromId, toId]) => `${fromId}->${toId}`)
+    : collectEdges(
+      event.id,
+      swimDataManager.eventMap,
+      mode,
+      level
+    );
   
   globalDependencyLinesInfo.value = [];
   drawFilteredEdges(edgesToDraw);

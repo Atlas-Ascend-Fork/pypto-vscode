@@ -24,7 +24,7 @@ const { mocks } = vi.hoisted(() => ({
     dataCompress: { readCompressedFile: vi.fn(), runCompress: vi.fn() },
     swimSqlInit: { getSwimGraphParsedInfoStore: vi.fn() },
     converter: { FormatValidator: { validatePerfSwimlane: vi.fn(), validateMergedSwimlane: vi.fn() }, PerfSwimlaneConverter: { convertWithDeps: vi.fn() } },
-    fileSystem: { readFirstNLines: vi.fn() },
+    proReader: { readFileHeadText: vi.fn().mockResolvedValue('') },
     services: { useService: vi.fn() },
     workspace: { getConfiguration: vi.fn(), workspaceFolders: [] as any[], fs: { readFile: vi.fn() }, openTextDocument: vi.fn() },
     window: { showOpenDialog: vi.fn(), showWarningMessage: vi.fn(), showInformationMessage: vi.fn(), showErrorMessage: vi.fn(), createOutputChannel: vi.fn(), showTextDocument: vi.fn() },
@@ -57,7 +57,7 @@ vi.mock(import('../../../src/core/sqliteCache'), () => mocks.sqliteCache);
 vi.mock('@pypto/data-compress', () => mocks.dataCompress);
 vi.mock(import('../../../src/core/swimSqlInit'), () => mocks.swimSqlInit);
 vi.mock(import('../../../src/converter'), () => mocks.converter);
-vi.mock(import('../../../src/utils/file-system'), () => ({ readFirstNLines: mocks.fileSystem.readFirstNLines }));
+vi.mock(import('../../../src/converter/proSwimlaneReader'), () => ({ readFileHeadText: mocks.proReader.readFileHeadText }));
 vi.mock(import('../../../src/services'), () => ({ useService: mocks.services.useService }));
 vi.mock(import('../../../src/command/registerCommand'), () => ({ getBasenameWithoutExt: mocks.registerCommand.getBasenameWithoutExt }));
 vi.mock(import('../../../src/theme'), () => ({ getIDETheme: mocks.theme.getIDETheme }));
@@ -212,7 +212,7 @@ describe('SwimGraphMsgHandler.getOtherData', () => {
     mocks.util.readSwim2ComGraphMap.mockReturnValue({});
     mocks.util.getSwimGraphCustomCfg.mockReturnValue({});
     mocks.registerCommand.getBasenameWithoutExt.mockReturnValue('swim');
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"traceEvents":[]}']);
+    mocks.proReader.readFileHeadText.mockResolvedValue('{"traceEvents":[]}');
     const server = createServer({ query: undefined });
     const result = await SwimGraphMsgHandler.getOtherData(server);
     expect(result.isPerfSwim).toBe(false);
@@ -225,7 +225,7 @@ describe('SwimGraphMsgHandler.getOtherData', () => {
     mocks.util.readSwim2ComGraphMap.mockReturnValue({});
     mocks.util.getSwimGraphCustomCfg.mockReturnValue({});
     mocks.registerCommand.getBasenameWithoutExt.mockReturnValue('swim');
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"tasks":[]}']);
+    mocks.proReader.readFileHeadText.mockResolvedValue('{"tasks":[]}');
     const server = createServer({ query: undefined });
     const result = await SwimGraphMsgHandler.getOtherData(server);
     expect(result.isPerfSwim).toBe(true);
@@ -238,7 +238,7 @@ describe('SwimGraphMsgHandler.getOtherData', () => {
     mocks.util.readSwim2ComGraphMap.mockReturnValue({});
     mocks.util.getSwimGraphCustomCfg.mockReturnValue({});
     mocks.registerCommand.getBasenameWithoutExt.mockReturnValue('swim');
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['[{"pid":1}]']);
+    mocks.proReader.readFileHeadText.mockResolvedValue('[{"pid":1}]');
     const server = createServer({ query: undefined });
     const result = await SwimGraphMsgHandler.getOtherData(server);
     expect(result.isPerfSwim).toBe(false);

@@ -26,6 +26,7 @@ import RundataModal from '../../components/threeColumn/rundataModal.vue';
 import { comGraphStore } from '../../service/com-graph-store';
 import { useViewServer } from '../../core/use-view-server';
 import SwimGraph from '../../components/swimGraph/swimGraphComplete.vue';
+import SwimGraphPro from '../../components/swimGraphPro/swimGraphPro.vue';
 import GmMemoryGraph from '../../components/comGraph/gmMemoryGraph.vue';
 import WaveformView from '../../components/waveform/WaveformView.vue';
 import { pushState, pullState } from '../../core/state';
@@ -549,6 +550,8 @@ provide('runDataList', {runDataVisible, missGraphType, pagetotal, baseChoose, is
     <SearchMode v-if="graphType === 'computeGraph' && searchMode === 2 && jsonContent.hash" :jsonContent="jsonContent"
       @searchMode="modeSearchModeSet" />
     <SwimGraph v-if="graphType === 'swimGraph'" :is-three-column="false" />
+    <!-- pypto-pro 三层泳道图（route: swimGraphPro）：组件内部自行通过 useViewServer 取数 -->
+    <SwimGraphPro v-if="graphType === 'swimGraphPro'" />
     <GmMemoryGraph v-if="graphType === 'gmMemoryVisual'" />
     <WaveformView v-if="graphType === 'waveform'" />
   </template>

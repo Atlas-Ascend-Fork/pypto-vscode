@@ -32,6 +32,7 @@ export interface StreamJsonToolkit {
   streamValues: typeof import('stream-json/streamers/stream-values.js')['streamValues'];
   streamArray: typeof import('stream-json/streamers/stream-array.js')['streamArray'];
   streamObject: typeof import('stream-json/streamers/stream-object.js')['streamObject'];
+  pick: typeof import('stream-json/filters/pick.js')['pick'];
   chain: typeof import('stream-chain')['default'];
 }
 
@@ -40,11 +41,12 @@ let toolkitPromise: Promise<StreamJsonToolkit> | undefined;
 export function loadStreamJsonToolkit(): Promise<StreamJsonToolkit> {
   if (!toolkitPromise) {
     toolkitPromise = (async () => {
-      const [streamJson, streamValuesMod, streamArrayMod, streamObjectMod, streamChain] = await Promise.all([
+      const [streamJson, streamValuesMod, streamArrayMod, streamObjectMod, pickMod, streamChain] = await Promise.all([
         importModule('stream-json'),
         importModule('stream-json/streamers/stream-values.js'),
         importModule('stream-json/streamers/stream-array.js'),
         importModule('stream-json/streamers/stream-object.js'),
+        importModule('stream-json/filters/pick.js'),
         importModule('stream-chain'),
       ]);
       return {
@@ -52,6 +54,7 @@ export function loadStreamJsonToolkit(): Promise<StreamJsonToolkit> {
         streamValues: streamValuesMod.streamValues,
         streamArray: streamArrayMod.streamArray,
         streamObject: streamObjectMod.streamObject,
+        pick: pickMod.pick,
         chain: streamChain.default,
       };
     })().catch((err) => {

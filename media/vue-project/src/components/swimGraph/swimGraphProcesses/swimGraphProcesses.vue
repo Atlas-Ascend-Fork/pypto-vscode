@@ -49,9 +49,14 @@
 <script setup>
 import { inject, provide, ref, watch, computed, onUnmounted } from 'vue';
 import SwimGraphProcessItem from './SwimGraphProcessItem.vue';
-import { getThreadHeight, getThreadStartY } from '../swimGraphUtils';
-import { swimDataManager } from '../swimData';
+import { getThreadHeight as getThreadHeightBase, getThreadStartY as getThreadStartYBase } from '../swimGraphUtils';
+import { useSwimDataManager, useSwimThreadCache } from '../swimGraphInstance';
 import { throttle } from 'lodash-es';
+
+const swimDataManager = useSwimDataManager();
+const threadCache = useSwimThreadCache();
+const getThreadHeight = (...args) => getThreadHeightBase(...args, threadCache);
+const getThreadStartY = (...args) => getThreadStartYBase(...args, threadCache);
 
 // 注入父组件提供的状态
 const {
@@ -69,6 +74,8 @@ const {
   pathLockedEvent,
   highlightedPaths,
   mixRelatedPaths,
+  proSelection,
+  proFunctionLanesAlwaysVisible,
   detailsPanelExpanded,
   timeLineX,
   sliderValue,
@@ -90,6 +97,7 @@ const {
   isThreeColumn,
   isPerfSwim,
   isMsProf,
+  hideProcessLabelTwo,
   searchedEvent,
   kernelColorRending,
   labelRender,
@@ -208,6 +216,8 @@ provide('swimGraphState', {
   pathLockedEvent,
   highlightedPaths,
   mixRelatedPaths,
+  proSelection,
+  proFunctionLanesAlwaysVisible,
   detailsPanelExpanded,
   timeLineX,
   sliderValue,
@@ -229,6 +239,7 @@ provide('swimGraphState', {
   isThreeColumn,
   isPerfSwim,
   isMsProf,
+  hideProcessLabelTwo,
   searchedEvent,
   kernelColorRending,
   childContextMap,
@@ -398,9 +409,9 @@ const getProcessContainerHeight = () => {
 watch( curThread, (newValue, oldValue) => {
   //highlight thread when label hovered
   let oriProcessKeyStr = oldValue.split('-')[0];
-  let oriProcessKey = parseInt(oriProcessKeyStr);
+  let oriProcessKey = oriProcessKeyStr;
   let processKeyStr = newValue.split('-')[0];
-  let processKey = parseInt(processKeyStr);
+  let processKey = processKeyStr;
 
   //if leave old process, clear old process background
   if (oldValue != '') {

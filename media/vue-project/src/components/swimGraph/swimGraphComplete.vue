@@ -156,7 +156,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted, computed, watch, nextTick, provide, inject, toRef, toRaw } from 'vue';
+import { ref, reactive, onMounted, onUnmounted, computed, watch, nextTick, provide, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SwimGraphHeader from './swimGraphHeader/swimGraphHeader.vue';
 import SwimGraphTimeline from './swimGraphTimeline/swimGraphTimeline.vue';
@@ -177,23 +177,17 @@ import { usePinnedThreads } from './swimGraphPinnedThreads/usePinnedThreads';
 import GlobalConnectionCanvas from './swimGraphProcesses/GlobalConnectionCanvas.vue';
 import GlobalMeasureCanvas from './swimGraphProcesses/GlobalMeasureCanvas.vue';
 import { swimDataManager } from './swimData';
+import { createSwimGraphCoreState, createSwimGraphSession } from './swimGraphSession';
 import { getQuery } from '@/core/query';
 import { getTextWidth } from '../../utils';
 import {
-  calculateGridInterval,
   ctxs,
-  TimelineWithUnit,
-  formatTimeWithUnit,
   devicePixelRatio,
   setDevicePixelRatio,
   updateProcessSize,
   processTimeInfo,
-  getCanvasCSSHeight,
-  getCanvasCSSWidth,
   getDevicePixelRatio,
   COLOR_CFG,
-  SNAP_THRESHOLD,
-  NARROW_WIDTH_THRESHOLD,
   findSchedTaskByNo,
   findBuildTaskByNo,
   clearWholeProcess,
@@ -210,9 +204,7 @@ import {
   calculateMixMacroPaths,
   parseCompressedData,
   hashMatchDataGet,
-  drawMeasureArrow,
 } from './swimGraphUtils';
-import { ARROW_WIDTH } from './swimGraphProcesses/render/eventRender';
 import { SliceMipmap, CounterMipmap } from './swimGraphProcesses/render/mipmapRender';
 import Loading from '../comGraph/loading.vue';
 import { throttle } from 'lodash-es';
@@ -220,13 +212,13 @@ import { ThreeColumnProvideKey, SwimGraphStateKey } from '../threeColumn/types';
 import DragIcon from '../threeColumn/drag-icon.vue';
 import fileSelect from '../threeColumn/file-select.vue';
 import { useViewServer } from '../../core/use-view-server';
-import { pushState, pullState } from '../../core/state';
+import { pullState } from '../../core/state';
 import { swimConfig } from '../welcome/guideStepsConfig';
 import { intelligentSearchHelper, realCoordinateY } from './swimGrapMeasurehDetail/helper';
 import { globalKeyEvent } from './eventHandler';
 import { getKernalEventColor } from './swimGraphProcesses/render/utils';
 import { getPositionByTime, getWidthByDuration, hasLabelInEvents } from './swimGraphProcesses/processInfo';
-import { eventTextSize, getFontStyle, getThreadStartY, getThreadHeight, drawDependencyHighlightEvent } from './swimGraphUtils';
+import { eventTextSize, getFontStyle, getThreadStartY, getThreadHeight } from './swimGraphUtils';
 import { perfLogger, setDebugMode, setTotalStartTime, setTransformTime, isDebugEnabled } from './perfLogger';
 
 const { server } = useViewServer();
@@ -278,32 +270,55 @@ const globalMeasureCanvas = ref(null);
 const configComponent = ref(null);
 const shortCutKeyDescritionComponent = ref(null);
 const pinnedthreadsComponent = ref(null);
-const timeLineX = ref(null);
+
+// session 与组件共享的核心状态
+const coreState = createSwimGraphCoreState();
+const {
+  viewState,
+  layout,
+  timelineState,
+  tsScale,
+  timeLineX,
+  sliderValue,
+  sliderMax,
+  initialScale,
+  processExpanded,
+  lane2line,
+  selectedEvent,
+  lastSelected,
+  canvasclickedEvent,
+  pathLockedEvent,
+  searchedEvent,
+  dependencyHighlightEvent,
+  highlightedPaths,
+  mixRelatedPaths,
+  tooltip,
+  lineTooltip,
+  tooltipStyle,
+  lineTooltipStyle,
+  isMixMode,
+  isPathLockStatus,
+  isLockStatus,
+  isMaxSchedule,
+  isMeasureDragging,
+  measureDragStartX,
+  measureDragEndX,
+  freezeVisibleRange,
+  detailsPanelExpanded,
+  dependencyLinesInfo,
+  globalDependencyLinesInfo,
+} = coreState;
+
 const traceData = ref(null);
-const tsScale = ref(1000);
 const minTs = ref(0);
 const counterEvents = ref([]);
-const lastSelected = ref(null);
-const selectedEvent = ref(null);
-const canvasclickedEvent = ref(null);
-const pathLockedEvent = ref(null);
-const isPathLockStatus = ref(false);
-const highlightedPaths = reactive(new Set());
-const mixRelatedPaths = reactive(new Set());
 let depLinesTimer = null;
-const processExpanded = reactive(new Map());
 const loading = ref(false);
 const loadingComplete = ref(true);
 const loadingText = ref($t('loadTraceData'));
 const warningText = ref('');
-const detailsPanelExpanded = ref(false);
 const detailsCoresExpanded = ref(false);
-const tooltip = ref(null);
-const lineTooltip = ref(null);
-const tooltipStyle = reactive({ display: 'none', left: '0px', top: '0px' });
-const lineTooltipStyle = reactive({ display: 'none', left: '0px', top: '0px' });
 const pinnedMeasureInfo = reactive({ show: false, x: 0, y: 0, text: '' });
-const isMixMode = ref(true);
 const noAssociatedObject = ref(false);
 const isFromPerformanceClick = ref(false);
 const isFromPerformancePmuTabClick = ref(false);
@@ -332,10 +347,7 @@ const isDeviceView = ref(false);
 const isGuidePage = ref(false);
 
 const isMeasureModel = ref(false);
-const isMeasureDragging = ref(false);
 const showDragAreaBorders = ref(false);
-const measureDragStartX = ref(0);
-const measureDragEndX = ref(0);
 const measureDragStartTime = ref(0);
 const measureDragEndTime = ref(0);
 const measureDragStartY = ref(0);
@@ -354,71 +366,19 @@ const rootHashes = ref([]);
 const leafHashes = ref([]);
 const leafHashMap = ref(new Map());
 const deviceDataMap = ref(new Map());
-let isLockStatus = ref(false);
 const labelRender = ref(false);
-const dependencyLinesInfo = ref([]);
 const outPutPath = ref();
 const aicpuScheduleEventMaps = ref([]);
 const aicpuScheduleMaps = ref(new Map());
-const globalDependencyLinesInfo = ref([]);
 const draggingSelection = ref(null);
 const draggingSelectionProcessKey = ref(null);
 
-let sliderValue = ref(0);
-const sliderMax = ref(100);
 const sliderMaxCount = ref(100);
-const initialScale = ref(1);
-const isMaxSchedule = ref(false);
 let startEventId;
 let endEventId;
 const kernelThreadData = ref(new Map());
-const freezeVisibleRange = ref(false);
-let _frozenStartTime = 0;
-let _frozenEndTime = 0;
 const focusedWrapId = ref(null); 
 const pathLockedWrapId = ref(null);
-const viewState = reactive({
-  offsetX: 0,
-  offsetY: 0,
-  scale: 1,
-  minTime: 0,
-  maxTime: 0,
-  timeRange: 0,
-  canvasCssWidth: 0,
-  canvasWidth: 0,
-  clearInfo: {},
-  windowWidth: window.innerWidth,
-  depMode: 'all',
-  scaleChange: 1,
-  pixelOffsetX: 0,
-  pixelScale: devicePixelRatio,
-  offsetXChange: 0,
-  minWidth: 1,
-});
-
-const layout = reactive({
-  processLabelWidth: 250,
-  eventHeight: 16,
-  processHeaderHeight: 30,
-  threadHeight: 24,
-  counterHeight: 24,
-  eventMargin: 2,
-  processMargin: 5,
-  marginRight: 10,
-});
-
-const timelineState = reactive({
-  startTime: 0,
-  endTime: 0,
-  startTimeX: 0,
-  endTimeX: 0,
-  isInLeftTag: false,
-  isInRightTag: false,
-  isOnTag: false,
-  isOutTag: false,
-  startTimeDecimal: 0,
-  endTimeDecimal: 0,
-});
 const pathLockedHighlightStyle = reactive({
   visible: false,
   left: 0,
@@ -444,7 +404,6 @@ const formattedTime = computed(() => {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 });
 
-const lane2line = reactive(new Map());
 const userConfig = reactive(new Map());
 
 const childContextMap = {};
@@ -455,8 +414,6 @@ const addChildContext = (childName, ctx) => {
 const searchResult = ref([]);
 const currentResultIndex = ref(0);
 const isSearchActive = ref(false);
-const searchedEvent = ref(null);
-const dependencyHighlightEvent = ref(null);
 const searchQuery = ref('');
 const isCaseSensitive = ref(false);
 
@@ -972,16 +929,6 @@ const scheduleRender = (locateTarget) => {
   });
 };
 
-const transformCanvasOnly = () => {
-  renderTwoTimeline();
-  for (const [processKey, ctxInfo] of Object.entries(ctxs)) {
-    for (const [ctxKey, ctx] of Object.entries(ctxInfo)) {
-      ctx.save();
-      ctx.setTransform(viewState.pixelScale, 0, 0, getDevicePixelRatio(), viewState.pixelOffsetX, 0);
-    }
-  }
-};
-
 const exportRender = () => {
   transformCanvasOnly();
   for (const [processKey, process] of swimDataManager.getAllProcesses().entries()) {
@@ -997,218 +944,6 @@ const exportRender = () => {
   timelineComponent.value.flagRender();
 };
 
-const updateEventPosition = (event) => {
-  if (!event.renderInfo || !freezeVisibleRange.value) { return };
-  const range = viewState.maxTime - viewState.minTime;
-  const newX = (((event.renderStartTime || event.startTime) - viewState.minTime) / range) * viewState.canvasCssWidth;
-  const dur = event.renderDuration || event.duration || (event.endTime - event.startTime);
-  const newW = dur / range * viewState.canvasCssWidth;
-  event.renderInfo.x = newX;
-  event.renderInfo.width = newW;
-  if (event.drawData) {
-    event.drawData.rectX = newX;
-    event.drawData.eventWidth = newW;
-    event.drawData.width = newW;
-  }
-};
-
-const transform = (needClean=false) => {
-  perfLogger.time('time of transform');
-  transformCanvasOnly();
-  const isFrozen = freezeVisibleRange.value;
-  if (isFrozen) {
-    if (_frozenStartTime === 0 || _frozenEndTime === 0) {
-      _frozenStartTime = timelineState.startTime;
-      _frozenEndTime = timelineState.endTime;
-    }
-    timelineState.startTime = _frozenStartTime;
-    timelineState.endTime = _frozenEndTime;
-  } else {
-    _frozenStartTime = timelineState.startTime;
-    _frozenEndTime = timelineState.endTime;
-  }
-  if (globalMeasureCanvas.value) {
-    globalMeasureCanvas.value.clearMeasure();
-  }
-  for (const [processKey, process] of swimDataManager.getAllProcesses().entries()) {
-    if (processExpanded.get(processKey)) {
-      childContextMap.threadEvent.transformEvents(process, processKey);
-      const ctx = ctxs[processKey].eventCtx;
-      childContextMap.threadEvent.renderProcessText(process, ctx, processKey);
-    }
-  }
-  if (pinnedthreadsComponent && pinnedthreadsComponent.value) {
-    pinnedthreadsComponent.value.Pinnedtransform();
-  }
-  if (needClean) {
-    return;
-  }
-  // 三栏联动锁定态：只保留锁定三态高亮与范围框，不绘制依赖节点/依赖线
-  const skipDependency = props.isThreeColumn && isLockStatus.value;
-  clearTimeout(depLinesTimer);
-  if (!skipDependency) {
-    depLinesTimer = setTimeout(() => {
-      // 定时器可能在锁定/解锁后触发：锁定态跳过；无选中时清空依赖画布，避免补画旧依赖线
-      if (props.isThreeColumn && isLockStatus.value && !isPathLockStatus.value) {
-        return;
-      }
-      if (!selectedEvent.value && !searchedEvent.value) {
-        if (globalConnectionCanvas.value) {
-          globalConnectionCanvas.value.clearCanvas();
-        }
-        // 路径锁定的依赖由 pathLockedEvent 单独绘制，不能在这里清
-        if (!isPathLockStatus.value) {
-          for (const [key] of swimDataManager.getAllProcesses().entries()) {
-            childContextMap.threadEvent.clearDependencyLines(key);
-          }
-        }
-        return;
-      }
-      if (freezeVisibleRange.value) {
-        if (globalConnectionCanvas.value) {
-          globalConnectionCanvas.value.clearCanvas();
-        }
-      } else {
-        renderDependencyLines();
-        drawDependencyHighlightEvent(dependencyHighlightEvent.value, processExpanded, globalConnectionCanvas.value, { updateEventPosition, highlightEvent: childContextMap.threadEvent.highlightEvent });
-        for (const [processKey, process] of swimDataManager.getAllProcesses().entries()) {
-          const shouldHighlightAicpu = processExpanded.get(processKey) && selectedEvent.value && (process.type === 'aicpu' || selectedEvent.value.originalThreadName);
-          if (shouldHighlightAicpu) {
-            highlightAicpu(process, processKey, true);
-          }
-        }
-      }
-    }, 50);
-  }
-
-  if (globalConnectionCanvas.value) {
-    globalConnectionCanvas.value.clearCanvas();
-  }
-
-  // 联动锁定时清空依赖画布与依赖高亮，避免残留上一次选择的依赖线
-  for (const [key] of swimDataManager.getAllProcesses().entries()) {
-    if (processExpanded.get(key)) {
-      childContextMap.threadEvent.clearDependencyLines(key);
-    }
-  }
-  if (skipDependency) {
-    dependencyHighlightEvent.value = null;
-  }
-
-  if (!skipDependency) {
-    const depKey = selectedEvent.value?.pid?.toString();
-    if (depKey && processExpanded.get(depKey) && selectedEvent.value) {
-      const depCanvas = document.querySelector(`[data-dep-process-key="${depKey}"]`);
-      if (depCanvas) {
-        const depCtx = depCanvas.getContext('2d');
-        depCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-        depCtx.clearRect(0, 0, depCanvas.width / devicePixelRatio, depCanvas.height / devicePixelRatio);
-        updateEventPosition(selectedEvent.value);
-        childContextMap.threadEvent.highlightEvent(depCtx, selectedEvent.value, depKey, true);
-      }
-    }
-    drawDependencyHighlightEvent(dependencyHighlightEvent.value, processExpanded, globalConnectionCanvas.value, { updateEventPosition, highlightEvent: childContextMap.threadEvent.highlightEvent });
-    for (const [processKey, process] of swimDataManager.getAllProcesses().entries()) {
-      const shouldHighlightAicpu = processExpanded.get(processKey) && selectedEvent.value && (process.type === 'aicpu' || selectedEvent.value.originalThreadName);
-      if (shouldHighlightAicpu) {
-        highlightAicpu(process, processKey, true);
-      }
-    }
-  }
-  if (isPathLockStatus.value && canvasclickedEvent.value) {
-    const event = canvasclickedEvent.value;
-    const processKey = event.pid?.toString();
-    if (processKey && processExpanded.get(processKey)) {
-      childContextMap.threadEvent.updatePathLockedHighlightOnTransform();
-    }
-  }
-  drawMeasureTime();
-  timelineComponent.value.flagRender();
-  if (props.isThreeColumn) {
-    childContextMap.threadEvent.resizeDrawBoundary();
-    childContextMap.threadEvent.toggleLock();
-  }
-  if (mulDetailsExpanded.value && !isMeasureModel.value) {
-    childContextMap.threadEvent.drawSelectionBox();
-    childContextMap.threadEvent.drawSelectionHightlight();
-  }
-  perfLogger.timeEnd('time of transform');
-  // 缩放/水平滚动后鼠标物理位置未变，浏览器不补发 mousemove：主动重检 hover 命中
-  // hover 选定态下不重检：选定态保持当前渲染，hover 重检会覆盖选定样式
-  if (props.isThreeColumn && !isLockStatus.value && !childContextMap.threadEvent.isHoverLockStatus() && !childContextMap.threadEvent.isPyHoverRendering()) {
-    childContextMap.threadEvent.retriggerHoverAtMousePosition();
-  }
-};
-
-const renderTwoTimeline = () => {
-  renderFixedTimeline();
-  renderTimeline();
-};
-
-const renderEvent = () => {
-  for (const [processKey, process] of swimDataManager.getAllProcesses().entries()) {
-    childContextMap.threadEvent.renderProcessEvents(process, processKey);
-    const ctx = ctxs[processKey].eventCtx;
-    if (processExpanded.get(processKey)) {
-      childContextMap.threadEvent.renderProcessText(process, ctx, processKey);
-    }
-  }
-};
-
-const renderDependencyLines = (processKey) => {
-  // 三栏联动锁定态只保留锁定三态与范围框：任何入口（含延迟定时器/详情面板）都不得再绘制依赖线
-  if (props.isThreeColumn && isLockStatus.value && !isPathLockStatus.value) {
-    if (globalConnectionCanvas.value) {
-      globalConnectionCanvas.value.clearCanvas();
-    }
-    return;
-  }
-  if (!processKey && !selectedEvent.value && !searchedEvent.value) {
-    if (globalConnectionCanvas.value) {
-      globalConnectionCanvas.value.clearCanvas();
-    }
-    // 无选中时把所有进程的依赖画布一并清掉，避免解锁后残留旧依赖线；
-    // 路径锁定的依赖由 pathLockedEvent 单独绘制，不能在这里清
-    if (!isPathLockStatus.value) {
-      for (const [key] of swimDataManager.getAllProcesses().entries()) {
-        childContextMap.threadEvent.clearDependencyLines(key);
-      }
-    }
-    return;
-  }
-  const mode = viewState.depMode;
-  let key = processKey || selectedEvent.value?.pid?.toString() || searchedEvent.value?.pid?.toString();
-  if (isPathLockStatus.value) {
-    key = pathLockedEvent.value?.pid?.toString();
-  }
-  if (key) {
-    const process = swimDataManager.getProcess(key);
-    if (!globalConnectionCanvas.value) {
-      if (isMaxSchedule.value) {
-        childContextMap.threadEvent.drawMaxScheduleLine(startEventId, endEventId, process, key);
-      } else {
-        childContextMap.threadEvent.drawDependencyLines(process, key, mode);
-      }
-    } else {
-      if (isMaxSchedule.value) {
-        globalConnectionCanvas.value.drawMaxScheduleLine(startEventId, endEventId);
-      } else {
-        if (isMixMode?.value) {
-          globalConnectionCanvas.value.drawMacroDependencyLines();
-        } else {
-          globalConnectionCanvas.value.drawGlobalConnectionLines();
-        }
-      }
-    }
-  }
-};
-
-const clearDependencyLines = (processKey) => {
-  if (globalConnectionCanvas.value) {
-    globalConnectionCanvas.value.clearCanvas();
-  }
-  childContextMap.threadEvent.clearDependencyLines(processKey);
-};
 const getAicpuDependencyCanvas = (processKey) => {
   const dependencyCanvasRef = document.querySelector(`[data-dep-process-key="${processKey}"]`);
   if (!dependencyCanvasRef) { return false };
@@ -1228,338 +963,6 @@ const guideRestore = async () => {
   isMeasureDragging.value = false;
   isMeasureModel.value = false;
   showDragAreaBorders.value = false;
-};
-
-const render = () => {
-  perfLogger.time('render');
-  resetState();
-  renderTwoTimeline();
-  renderEvent();
-  // 联动锁定态不绘制依赖线，只保留锁定三态高亮与范围框
-  if (!(props.isThreeColumn && isLockStatus.value)) {
-    renderDependencyLines();
-  }
-  if (detailsPanelExpanded.value) {
-    const event = isPathLockStatus.value ? canvasclickedEvent.value : selectedEvent.value;
-    detailComponent?.value.showDependencies(event, 'both');
-  }
-  timelineComponent.value.flagRender();
-  if (props.isThreeColumn) {
-    childContextMap.threadEvent.drawLockedOutline();
-  }
-  perfLogger.timeEnd('render');
-  perfLogger.measure('end to end', perfLogger.getStartTime());
-};
-
-const drawFixedTimelineSlider = (ctx, canvas, startTimex, endTimex) => {
-  ctx.strokeStyle = isDarkTheme.value ? 'rgba(255, 255, 255)' : 'rgba(25, 25, 25)';
-  ctx.lineWidth = 6;
-
-  let startx = startTimex;
-  let endx = endTimex;
-
-  // 极端场景处理用于区分
-  if (endx - startx < 3) {
-    endx = endx + 3;
-  }
-
-  if (endx > viewState.canvasCssWidth || endx === viewState.canvasCssWidth) {
-    endx = viewState.canvasCssWidth;
-  }
-
-  const canvasCSSHeight = getCanvasCSSHeight(canvas);
-
-  ctx.beginPath();
-  ctx.moveTo(startx, 0);
-  ctx.lineTo(startx, canvasCSSHeight / 3);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(endx, 0);
-  ctx.lineTo(endx, canvasCSSHeight / 3);
-  ctx.stroke();
-
-  ctx.strokeStyle = isDarkTheme.value ? 'rgba(255, 255, 255)' : 'rgba(25, 25, 25)';
-  ctx.lineWidth = 2;
-
-  ctx.beginPath();
-  ctx.moveTo(startx, canvasCSSHeight / 3);
-  ctx.lineTo(startx, canvasCSSHeight);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(endx, 0);
-  ctx.lineTo(endx, canvasCSSHeight);
-  ctx.stroke();
-};
-
-const renderFixedTimeline = () => {
-  const component = timelineComponent.value;
-  if (!component || !component.fixedtimelineCtx || !component.fixedtimelineCanvas) return;
-
-  const ctx = component.fixedtimelineCtx;
-  const canvas = component.fixedtimelineCanvas;
-
-  ctx.clearRect(0, 0, viewState.canvasCssWidth, canvas.offsetHeight);
-
-  // 绘制背景
-  ctx.fillStyle = isDarkTheme.value ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
-  ctx.fillRect(0, 0, viewState.canvasCssWidth, canvas.offsetHeight);
-
-  // 绘制时间网格
-  ctx.strokeStyle = isDarkTheme.value ? '#3e3e42' : 'rgba(0,0,0,0.1)';
-  ctx.lineWidth = 1;
-
-  ctx.beginPath();
-  ctx.moveTo(0, 20);
-  ctx.lineTo(viewState.canvasCssWidth, 20);
-  ctx.stroke();
-
-  let lastx = 0;
-  let distance = 0;
-  const canvasWidth = viewState.canvasCssWidth;
-  const timePerPixel = viewState.timeRange / canvasWidth;
-  const gridInterval = calculateGridInterval(timePerPixel);
-
-  // 联动二段轴逻辑
-  const timelinePerPixel = viewState.timeRange / (canvasWidth * viewState.scale);
-  const startTime = viewState.minTime + Math.abs(viewState.offsetX * timelinePerPixel);
-  const startTimex = fixedTimeToX(startTime) - layout.processLabelWidth;
-
-  const endTime = startTime + canvasWidth * timelinePerPixel;
-  const endTimex = fixedTimeToX(endTime) - layout.processLabelWidth;
-  const endSecondTimex = timeToX(viewState.maxTime) - layout.processLabelWidth;
-
-  timelineState.startTime = startTime;
-  timelineState.startTimeDecimal = startTime;
-  timelineState.startTimeX = startTimex;
-  timelineState.endTime = endTime;
-  timelineState.endTimeDecimal = endTime;
-  timelineState.endTimeX = endTimex;
-  timeLineX.value = endSecondTimex;
-  for (let time = viewState.minTime; time <= viewState.maxTime; time += gridInterval) {
-    const x = fixedTimeToX(time, true) - layout.processLabelWidth;
-    if (x >= 0 && x <= canvasWidth) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height);
-      ctx.stroke();
-      distance = x - lastx;
-      const segmentWidth = distance / 10;
-      for (let i = 1; i < 10; i++) {
-        const segmentX = x + i * segmentWidth;
-        ctx.beginPath();
-        ctx.moveTo(segmentX, 20);
-        ctx.lineTo(segmentX, 10);
-        ctx.stroke();
-      }
-
-      const { value, unit } = TimelineWithUnit(viewState.timeRange * 1000 / tsScale.value, (time - viewState.minTime) * 1000 / tsScale.value);
-      ctx.fillStyle = isDarkTheme.value ? '#cccccc' : 'rgba(25, 25, 25, 1)';
-      ctx.font = '14px Arial';
-      if (x < startTimex || x > endTimex) {
-        ctx.fillStyle = isDarkTheme.value ? 'rgba(102, 102, 102, 0.8)' : '#cccccc';
-      }
-      ctx.fillText(`${value}${unit}`, x + 2, 15);
-    }
-    lastx = x;
-  }
-
-  // 补齐未绘制的轴线
-  for (let i = 1; i < 10; i++) {
-    const segmentx = i * (distance / 10);
-    ctx.beginPath();
-    ctx.moveTo(segmentx, 20);
-    ctx.lineTo(segmentx, 10);
-    ctx.stroke();
-  }
-  if (isMeasureDragging.value && viewState.scale === 1) {
-    const measureStartTimeX = measureDragStartX.value - layout.processLabelWidth;
-    const measureEndTimeX = measureDragEndX.value - layout.processLabelWidth;
-    drawFixedTimelineSlider(ctx, canvas, measureStartTimeX, measureEndTimeX);
-    return;
-  }
-  drawFixedTimelineSlider(ctx, canvas, startTimex, endTimex);
-};
-
-const renderTimeline = () => {
-  const component = timelineComponent.value;
-  if (!component || !component.timelineCtx || !component.timelineCanvas) return;
-
-  const ctx = component.timelineCtx;
-  const canvas = component.timelineCanvas;
-
-  ctx.clearRect(0, 0, viewState.canvasCssWidth, canvas.offsetHeight);
-
-  // 绘制背景
-  ctx.fillStyle = isDarkTheme.value ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
-  ctx.fillRect(0, 0, viewState.canvasCssWidth, canvas.offsetHeight);
-
-  // 绘制时间网格
-  ctx.strokeStyle = isDarkTheme.value ? '#3e3e42' : 'rgba(0,0,0,0.1)';
-  ctx.lineWidth = 1;
-
-  const timelineTimeRange = timelineState.endTime - timelineState.startTime;
-  const canvasWidth = viewState.canvasCssWidth;
-  const timePerPixel = timelineTimeRange / canvasWidth;
-  const gridInterval = calculateGridInterval(timePerPixel);
-
-  const timelinePoints = [];
-  for (let time = timelineState.startTime; time <= timelineState.endTime; time += gridInterval) {
-    let x = timeToX(time, true) - layout.processLabelWidth;
-    if (x < 0) {
-      x = 0;
-    }
-    if (x >= 0 && x <= viewState.canvasCssWidth) {
-      timelinePoints.push({ time, x });
-    }
-  }
-
-  const timelineLabels = timelinePoints.map(point => {
-    const { value, unit } = TimelineWithUnit(
-      viewState.timeRange * 1000 / tsScale.value,
-      (point.time - viewState.minTime) * 1000 / tsScale.value
-    );
-    return `${value}${unit}`;
-  });
-
-  const uniqueLabels = new Set(timelineLabels);
-  let shouldDowngradeUnit = uniqueLabels.size < timelineLabels.length;
-
-  const formatTimelineLabel = (timeInNanoseconds) => {
-    if (!shouldDowngradeUnit) {
-      const { value, unit } = TimelineWithUnit(
-        viewState.timeRange * 1000 / tsScale.value,
-        timeInNanoseconds
-      );
-      return `${value}${unit}`;
-    }
-
-    const unitPriority = ['min', 's', 'ms', 'μs', 'ns'];
-    const currentUnit = timelineLabels[0].match(/[a-zA-Zμ]+/)?.[0] || 'ns';
-    const currentUnitIndex = unitPriority.indexOf(currentUnit);
-
-    for (let downgradeLevel = 1; downgradeLevel <= 3; downgradeLevel++) {
-      const targetUnitIndex = currentUnitIndex + downgradeLevel;
-      if (targetUnitIndex >= unitPriority.length) break;
-
-      const targetUnit = unitPriority[targetUnitIndex];
-      const divisorMap = {
-        's': 1000000000,
-        'ms': 1000000,
-        'μs': 1000,
-        'ns': 1
-      };
-
-      const divisor = divisorMap[targetUnit] || 1;
-      const convertedValue = timeInNanoseconds / divisor;
-      
-      const intervalInTargetUnit = gridInterval / divisor;
-      let decimals = 1;
-      if (intervalInTargetUnit < 10) decimals = 2;
-      if (intervalInTargetUnit < 1) decimals = 3;
-
-      const label = `${convertedValue.toFixed(decimals)}${targetUnit}`;
-
-      const testLabels = timelinePoints.map(p => {
-        const testTime = (p.time - viewState.minTime) * 1000 / tsScale.value;
-        const testValue = testTime / divisor;
-        return `${testValue.toFixed(decimals)}${targetUnit}`;
-      });
-
-      if (new Set(testLabels).size === testLabels.length) {
-        return label;
-      }
-    }
-
-    const { value, unit } = TimelineWithUnit(
-      viewState.timeRange * 1000 / tsScale.value,
-      timeInNanoseconds
-    );
-    return `${value}${unit}`;
-  };
-
-  timelinePoints.forEach(point => {
-    ctx.beginPath();
-    ctx.moveTo(point.x, 0);
-    ctx.lineTo(point.x, canvas.height);
-    ctx.stroke();
-
-    const label = formatTimelineLabel((point.time - viewState.minTime) * 1000 / tsScale.value);
-    ctx.fillStyle = isDarkTheme.value ? 'rgba(230, 230, 230)' : 'rgba(25, 25, 25)';
-    ctx.font = '12px Arial';
-    ctx.fillText(label, point.x + 2, 15);
-    
-    const timeValue = xToTimeValue(point.time, true);
-    ctx.fillText(`${timeValue}`, point.x + 2, 35);
-  });
-
-  if (isMeasureDragging.value) {
-    const measureStartTimeX = measureDragStartX.value - layout.processLabelWidth;
-    const measureEndTimeX = measureDragEndX.value - layout.processLabelWidth;
-    drawMeasureTimeRange(ctx, measureStartTimeX, measureEndTimeX);
-  }
-};
-
-const xToTimeValue = (time) => {
-  const timeDelta = time - viewState.minTime;
-  if (timeDelta < 0) {
-    return '000 000 000';
-  }
-  const timeInNs = Math.round(timeDelta * 1000 / tsScale.value);
-  const str = timeInNs.toString();
-  let formattedStr;
-  if (str.length < 9) {
-    formattedStr = str.padStart(9, '0');
-  } else {
-    formattedStr = str;
-  }
-  return formattedStr.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-};
-
-const durationToWidth = (duration) => {
-  if (!timelineComponent || !timelineComponent.value?.timelineCanvas) return 0;
-
-  const canvasWidth = viewState.canvasCssWidth;
-  const normalizedDuration = duration / viewState.timeRange;
-  return normalizedDuration * canvasWidth * viewState.scale;
-};
-
-const fixedTimeToX = (time) => {
-  if (!timelineComponent.value.fixedtimelineCanvas) return 0;
-
-  const canvasWidth = viewState.canvasCssWidth;
-  const relativeTime = time - viewState.minTime;
-  const normalizedTime = relativeTime / viewState.timeRange;
-  return layout.processLabelWidth + (normalizedTime * canvasWidth);
-};
-
-const xToFixedTime = (x) => {
-  if (!timelineComponent.value.fixedtimelineCanvas) return null;
-
-  const canvasWidth = getCanvasCSSWidth(timelineComponent.value.fixedtimelineCanvas);
-  const xWithoutLabel = x - layout.processLabelWidth;
-  const normalizedTime = xWithoutLabel / canvasWidth;
-  return viewState.minTime + (normalizedTime * viewState.timeRange);
-};
-
-const timeToX = (time) => {
-  if (!timelineComponent.value?.timelineCanvas) return 0;
-
-  const canvasWidth = viewState.canvasCssWidth;
-  const relativeTime = time - viewState.minTime;
-  const normalizedTime = relativeTime / viewState.timeRange;
-  return layout.processLabelWidth + (normalizedTime * canvasWidth * viewState.scale) + viewState.offsetX;
-};
-
-const xToTime = (x) => {
-  if (!timelineComponent.value?.timelineCanvas) return 0;
-
-  const canvasWidth = getCanvasCSSWidth(timelineComponent.value.timelineCanvas);
-  const adjustedX = x - layout.processLabelWidth - viewState.offsetX;
-  const normalizedTime = adjustedX / (canvasWidth * viewState.scale);
-  const relativeTime = normalizedTime * viewState.timeRange;
-  return viewState.minTime + relativeTime;
 };
 
 const toggleReRenderProcess = (processKey, process) => {
@@ -1807,129 +1210,6 @@ const handleMixNormalEventClick = (event, processKey) => {
   }, 0);
 };
 
-const handleNormalEventClick = (event, processKey) => {
-  childContextMap.threadEvent.changeNodeColor(processKey, true);
-  childContextMap.threadEvent.clearDependencyLines(processKey);
-
-  const token = ++selectEventToken;
-  setTimeout(() => {
-    if (token !== selectEventToken) {
-      return;
-    }
-    calculateHighlightedPaths(event, highlightedPaths, userConfig.value.connectionLevel);
-    childContextMap.threadEvent.changeNodeColor(processKey, true);
-    renderDependencyLines(processKey);
-  }, 0);
-};
-
-const clearSelection = (processKey) => {
-  lastSelected.value = null;
-  dependencyHighlightEvent.value = null;
-  if (isMaxSchedule.value) {
-    isMaxSchedule.value = false;
-    highlightedPaths.clear();
-  }
-  childContextMap.threadEvent.changeNodeColor(processKey);
-  clearDependencyLines(processKey);
-  if (pinnedthreadsComponent && pinnedthreadsComponent.value) {
-    pinnedthreadsComponent.value.changePinnedColor(false);
-  }
-};
-
-const updateOtherProcesses = (processKey) => {
-  for (const [key, process] of swimDataManager.getAllProcesses().entries()) {
-    if (!process.isRendered || !processExpanded.get(key) || !ctxs[key]) {
-      continue;
-    }
-    if (key !== processKey) {
-      childContextMap.threadEvent.changeNodeColor(key, Boolean(selectedEvent.value));
-      if (!globalConnectionCanvas.value && !isPathLockStatus.value) {
-        clearDependencyLines(key);
-      }
-    }
-    const { eventCtx } = ctxs[key];
-    childContextMap.threadEvent.drawThreadSeparators(eventCtx, swimDataManager.getProcess(key), key);
-  }
-};
-
-const selectEvent = (event, processKey, showkernelDetail = true, forceExec = false, pathLocked = false, skipDependency = false) => {
-  updatePanelState(event, processKey, showkernelDetail);
-  const noChange = (event && event.id === lastSelected.value) || (!event && !lastSelected.value);
-  if (!forceExec && noChange) {
-    if (isMaxSchedule.value) {
-      resetMaxScheduleState();
-    }
-    return;
-  }
-  ++selectEventToken;
-  mixRelatedPaths.clear();
-  if (!isPathLockStatus.value) {
-    highlightedPaths.clear();
-  }
-  globalConnectionCanvas?.value?.clearCanvas();
-  selectedEvent.value = event;
-  canvasclickedEvent.value = event;
-
-  // 联动锁定场景：只记录选中事件，依赖节点/依赖线由锁定三态渲染负责，不在此绘制
-  if (skipDependency) {
-    if (event) {
-      lastSelected.value = event.id;
-    } else {
-      clearTimeout(resizeFullRenderTimer);
-    }
-    // 清除上一次选择残留的依赖线与依赖高亮
-    dependencyHighlightEvent.value = null;
-    if (globalConnectionCanvas.value) {
-      globalConnectionCanvas.value.clearCanvas();
-    }
-    for (const [key] of swimDataManager.getAllProcesses().entries()) {
-      if (processExpanded.get(key)) {
-        childContextMap.threadEvent.clearDependencyLines(key);
-      }
-    }
-    return;
-  }
-
-  if (event) {
-    ++resetScheduleToken;
-    lastSelected.value = event.id;
-    const process = swimDataManager.getProcess(processKey);
-    const isAicpuEvent = process.type === 'aicpu' || event.originalThreadName;
-
-    if (isAicpuEvent) {
-      if (!isPathLockStatus.value) {
-        highlightedPaths.clear();
-      }
-      highlightAicpu(process, processKey, false);
-    } else if (isMixMode?.value && swimDataManager.hasMixConfig()) {
-      if (event?.parentEventId) {
-        handleMixSubEventClick(event, processKey, pathLocked);
-        if (event?.isWait) {
-          return;
-        }
-      } else {
-        handleMixNormalEventClick(event, processKey);
-      }
-    } else {
-      handleNormalEventClick(event, processKey);
-    }
-
-    if (pinnedthreadsComponent && pinnedthreadsComponent.value) {
-      pinnedthreadsComponent.value.changePinnedColor(true);
-      pinnedthreadsComponent.value.highlightPinnedEvent(event);
-    }
-  } else {
-    clearTimeout(resizeFullRenderTimer);
-    clearSelection(processKey);
-  }
-
-  updateOtherProcesses(processKey);
-  if (isPathLockStatus.value && event) {
-    renderDependencyLines();
-    childContextMap.threadEvent.updatePathLockedHighlightOnTransform();
-  }
-};
-
 const highlightAicpu = (process, processKey, isResize) => {
   const eventName = selectedEvent.value.name;
   if (process.pid != selectedEvent.value.pid) {
@@ -2087,7 +1367,7 @@ const showMaxScheduleEvent = async (startEvent, endEvent) => {
   detailsPanelExpanded.value = false;
   mulDetailsExpanded.value = false;
 
-  if (process) { 
+  if (process) {
     measureDragStartX.value =  timeToX(startEvent.endTime);
     measureDragEndY.value = timeToX(endEvent.startTime);
     measureDragStartTime.value = xToTime(measureDragStartX.value);
@@ -2113,61 +1393,6 @@ const setMeasureDragHeight = () => {
   document.documentElement.style.setProperty('--maskHeight', `${measureDragHeight.value}px`);
 };
 
-const findEventAtPosition = (x, y, processKey, isfindMixSubEvents = true) => {
-  let processObj = {
-    event: null,
-    altClickData: {
-      preData: null,
-      lastData: null,
-      nodeSpacingX: 0,
-    },
-  };
-  const process = swimDataManager.getProcess(processKey);
-  if (!process) return null;
-
-  if (isMixMode.value && swimDataManager.hasMixConfig() && isfindMixSubEvents) {
-    const result = findSubEventAtPosition(x, y);
-    if (result) {
-      processObj.event = result.event;
-      if (result.altClickData) {
-        processObj.altClickData = result.altClickData;
-      }
-      return processObj;
-    }
-  }
-
-  // 用于记录最后一个有效的间隙（仅当无吸附时使用）
-  let fallbackAltClickData = null;
-  for (const [threadKey, thread] of process.threads.entries()) {
-    const tempId = thread.eventIds[0];
-    if (!tempId) {
-      continue;
-    }
-    const temp = swimDataManager.getEventById(tempId);
-    const label = `${processKey}@${thread.tid}`;
-    const lineCount = lane2line.get(label) || 1;
-    if (temp.renderInfo) {
-      const minY = temp.renderInfo.y;
-      const maxY = minY + layout.threadHeight * lineCount;
-      if (y < minY || y > maxY) {
-        continue;
-      }
-    }
-    const result = searchEventsInThread(thread, x, y);
-    if (result.foundEvent) {
-      processObj.event = result.foundEvent;
-      return processObj;
-    }
-    if (result.fallback) {
-      fallbackAltClickData = result.fallback;
-    }
-  }
-  if (fallbackAltClickData) {
-    processObj.altClickData = fallbackAltClickData;
-  }
-  return processObj;
-};
-
 const findWrapAtPosition = (x, y, ctx, timeToPosFn) => {
   const swimLaneOrder = swimDataManager.getSwimLaneOrder();
   for (const lane of swimLaneOrder) {
@@ -2185,293 +1410,6 @@ const findWrapAtPosition = (x, y, ctx, timeToPosFn) => {
     }
   }
   return null;
-};
-
-const isPositionInEventBounds = ({ x, y, renderInfo, duration }) => {
-  if (!renderInfo) {
-    return false;
-  }
-  
-  const { x: eventX, y: eventY, width: eventWidth, height: eventHeight } = renderInfo;
-  
-  if (y < eventY || y > eventY + eventHeight) {
-    return false;
-  }
-
-  if (duration === 0) {
-    const halfArrowWidth = (ARROW_WIDTH / 2) / viewState.scale;
-    const centerX = eventX + (eventWidth / 2);
-    if (x < centerX - halfArrowWidth || x > centerX + halfArrowWidth) {
-      return false;
-    }
-  } else {
-    if (x < eventX || x > eventX + eventWidth) {
-      return false;
-    }
-  }
-  
-  return true;
-};
-
-const isPositionOnSameLineAsEvent = ({ y, renderInfo }) => {
-  if (!renderInfo) { return false};
-  const { y: eventY, height: eventHeight } = renderInfo;
-  return y >= eventY && y <= eventY + eventHeight;
-};
-
-const collectNormalEvents = (thread) => {
-  return thread.eventIds
-    .map(id => swimDataManager.getEventById(id))
-    .filter(e => e && !swimDataManager.isMixParentEvent(e));
-};
-
-const collectParentEvents = (thread) => {
-  return thread.eventIds
-    .map(id => swimDataManager.getEventById(id))
-    .filter(e => e && swimDataManager.isMixParentEvent(e));
-};
-
-const checkEventCollision = ({ event, x, y, allEventsOnLane }) => {
-  if (!isPositionOnSameLineAsEvent({ y, renderInfo: event.renderInfo })) {
-    return null;
-  }
-  
-  const duration = event.duration ?? (event.endTime - event.startTime);
-  if (isPositionInEventBounds({ x, y, renderInfo: event.renderInfo, duration })) {
-    return { event };
-  }
-  
-  const { x: eventX, width: eventWidth, y: eventY, height: eventHeight } = event.renderInfo;
-  allEventsOnLane.push({ event, eventX, eventWidth, eventY, eventHeight });
-  
-  return null;
-};
-
-const checkSubEventsCollision = ({ parentEvent, x, y, allEventsOnLane }) => {
-  const subEvents = swimDataManager.getSubEvents(parentEvent.id);
-  
-  for (const subEvent of subEvents) {
-    const result = checkEventCollision({ event: subEvent, x, y, allEventsOnLane });
-    if (result) {
-      return result;
-    }
-  }
-  
-  return null;
-};
-
-const checkWaitTasksCollision = ({ parentEvent, x, y }) => {
-  const waitTasks = swimDataManager.getWaitTasks(parentEvent.id);
-  
-  for (const waitTask of waitTasks) {
-    const duration = waitTask.duration ?? (waitTask.endTime - waitTask.startTime);
-    if (isPositionInEventBounds({ x, y, renderInfo: waitTask.renderInfo, duration })) {
-      return { event: waitTask };
-    }
-  }
-  
-  return null;
-};
-
-const findGapBetweenEvents = ({ allEventsOnLane, x }) => {
-  if (allEventsOnLane.length < 2) {
-    return null;
-  }
-  
-  allEventsOnLane.sort((a, b) => a.eventX - b.eventX);
-  
-  for (let i = 0; i < allEventsOnLane.length - 1; i++) {
-    const { event, eventX, eventWidth } = allEventsOnLane[i];
-    const { event: nextEvent, eventX: nextEventX } = allEventsOnLane[i + 1];
-    
-    if (x >= eventX + eventWidth && x <= nextEventX) {
-      const nodeSpacingX = nextEventX - (eventX + eventWidth);
-      return {
-        event: null,
-        altClickData: {
-          preData: event,
-          lastData: nextEvent,
-          nodeSpacingX,
-        },
-      };
-    }
-  }
-  
-  return null;
-};
-
-const findEventsInThread = ({ thread, lane, x, y }) => {
-  const allEventsOnLane = [];
-  
-  const normalEvents = collectNormalEvents(thread);
-  for (const event of normalEvents) {
-    const result = checkEventCollision({ event, x, y, allEventsOnLane });
-    if (result) {
-      return result;
-    }
-  }
-  
-  if (lane.wrapIds.length === 0) {
-    return findGapBetweenEvents({ allEventsOnLane, x });
-  }
-  
-  const parentEvents = collectParentEvents(thread);
-  for (const parentEvent of parentEvents) {
-    const subEventResult = checkSubEventsCollision({ parentEvent, x, y, allEventsOnLane });
-    if (subEventResult) {
-      return subEventResult;
-    }
-    
-    const waitTaskResult = checkWaitTasksCollision({ parentEvent, x, y });
-    if (waitTaskResult) {
-      return waitTaskResult;
-    }
-  }
-  
-  return findGapBetweenEvents({ allEventsOnLane, x });
-};
-
-const findLaneAtPosition = ({ y, swimLaneOrder }) => {
-  for (const lane of swimLaneOrder) {
-    if (lane.type !== 'thread') {
-      continue;
-    }
-    
-    if (y >= lane.y && y <= lane.y + lane.height) {
-      return lane;
-    }
-  }
-  
-  return null;
-};
-
-const findSubEventAtPosition = (x, y) => {
-  const swimLaneOrder = swimDataManager.getSwimLaneOrder();
-  const lane = findLaneAtPosition({ y, swimLaneOrder });
-  if (!lane) { return null };
-  return findEventsInThread({ thread: lane.thread, lane, x, y });
-};
-
-
-const findMipmapGap = (rowDatas, x) => {
-  rowDatas.sort((a, b) => a.rectX - b.rectX);
-  for (let i = 0; i < rowDatas.length - 1; i++) {
-    const { rectX: prevX, eventWidth: prevW, drawData: prevDD } = rowDatas[i];
-    const { rectX: nextX, drawData: nextDD } = rowDatas[i + 1];
-    if (x >= prevX + prevW && x <= nextX) {
-      const preEvent = prevDD._mipmapEventId ? swimDataManager.getEventById(prevDD._mipmapEventId) : null;
-      const lastEvent = nextDD._mipmapEventId ? swimDataManager.getEventById(nextDD._mipmapEventId) : null;
-      return {
-        preData: preEvent,
-        lastData: lastEvent,
-        nodeSpacingX: nextX - (prevX + prevW),
-      };
-    }
-  }
-  return null;
-};
-
-const searchEventsInThread = (thread, x, y) => {
-  if (thread._sliceMipmap && thread._visibleDrawDatas) {
-    const halfArrowWidth = (ARROW_WIDTH / 2) / viewState.scale;
-    const rowDatas = [];
-    for (const drawData of thread._visibleDrawDatas) {
-      if (!drawData || !drawData.show)
-      {
-          continue;
-      }
-      const { rectX, rectY, eventWidth, height, duration } = drawData;
-      if (y < rectY || y > rectY + height)
-      {
-          continue;
-      }
-
-      if (duration === 0) {
-        const centerX = rectX + (eventWidth / 2);
-        if (x >= centerX - halfArrowWidth && x <= centerX + halfArrowWidth && drawData._mipmapEventId)
-        {
-            const event = swimDataManager.getEventById(drawData._mipmapEventId);
-            return { foundEvent: event, fallback: null };
-        }
-      } else {
-        const hitWidth = Math.max(eventWidth, viewState.minWidth);
-        if (x >= rectX && x <= rectX + hitWidth && drawData._mipmapEventId)
-        {
-            const event = swimDataManager.getEventById(drawData._mipmapEventId);
-            return { foundEvent: event, fallback: null };
-        }
-      }
-      rowDatas.push({ rectX, eventWidth, drawData });
-    }
-    const gap = findMipmapGap(rowDatas, x);
-    if (gap)
-    {
-        return { foundEvent: null, fallback: gap };
-    }
-    return { foundEvent: null, fallback: null };
-  }
-
-  let fallbackAltClickData = null;
-  const eventsOnCurrentLine = [];
-  for (const eventId of thread.eventIds) {
-    const event = swimDataManager.getEventById(eventId);
-    if (!event.renderInfo || !event.drawData) {
-      continue;
-    }
-    const { x: eventX, y: eventY, height: eventHeight } = event.renderInfo;
-    const { eventWidth } = event.drawData;
-    const duration = event.duration ?? (event.endTime - event.startTime);
-    
-    if (y >= eventY && y <= eventY + eventHeight) {
-      if (duration === 0) {
-        const halfArrowWidth = (ARROW_WIDTH / 2) / viewState.scale;
-        const centerX = eventX + (eventWidth / 2);
-        if (x >= centerX - halfArrowWidth && x <= centerX + halfArrowWidth) {
-          return { foundEvent: event, fallback: null };
-        }
-      } else if (x >= eventX && x <= eventX + eventWidth) {
-        return { foundEvent: event, fallback: null };
-      }
-      
-      const { pixelScale } = viewState;
-      const isNarrow = eventWidth * pixelScale <= NARROW_WIDTH_THRESHOLD;
-      if (isNarrow && event.renderEndTime >= timelineState.startTime && event.renderStartTime <= timelineState.endTime) {
-        // 吸附
-        const snapThresholdInTime = SNAP_THRESHOLD / pixelScale;
-        const eventRange = [eventX - snapThresholdInTime, eventX + eventWidth];
-        if (x >= eventRange[0] && x <= eventRange[1]) {
-          return { foundEvent: event, fallback: null };
-        }
-      }
-      
-      eventsOnCurrentLine.push({ event, eventX, eventWidth });
-    }
-  }
-  
-  if (eventsOnCurrentLine.length < 2) {
-    return {
-      foundEvent: null,
-      fallback: null
-    };
-  }
-  
-  for (let i = 0; i < eventsOnCurrentLine.length - 1; i++) {
-    const { event, eventX, eventWidth } = eventsOnCurrentLine[i];
-    const { event: nextEvent, eventX: nextEventX } = eventsOnCurrentLine[i + 1];
-    
-    if (x >= eventX + eventWidth && x <= nextEventX) {
-      fallbackAltClickData = {
-        preData: event,
-        lastData: nextEvent,
-        nodeSpacingX: nextEventX - (eventX + eventWidth),
-      };
-      break;
-    }
-  }
-  return {
-    foundEvent: null,
-    fallback: fallbackAltClickData
-  };
 };
 
 const getMixModeDisplayName = (name) => {
@@ -2666,14 +1604,6 @@ const initCanvases = () => {
   sliderMaxCount.value = Math.round(Math.log(maxScale) / Math.log(1.25));
 };
 
-const resetState = () => {
-  viewState.scale = 1;
-  viewState.pixelScale = viewState.scale * getDevicePixelRatio();
-  viewState.offsetX = 0;
-  viewState.pixelOffsetX = viewState.offsetX * getDevicePixelRatio();
-  sliderValue.value = 0;
-};
-
 let resizeRafId = null;
 let resizeFullRenderTimer = null;
 let resizeObserver = null;
@@ -2857,7 +1787,7 @@ const transformVerticalScroll = () => {
         }
       }
     }
-    drawDependencyHighlightEvent(dependencyHighlightEvent.value, processExpanded, globalConnectionCanvas.value, { updateEventPosition, highlightEvent: childContextMap.threadEvent.highlightEvent });
+    drawDependencyHighlight();
   }
   if (mulDetailsExpanded.value && !isMeasureModel.value) {
     childContextMap.threadEvent.drawSelectionBox();
@@ -2980,73 +1910,6 @@ const drawMeasureTime = () => {
   }
   const ctx = component.timelineCtx;
   drawMeasureTimeRange(ctx, measureStartTimeX, measureEndTimeX);
-};
-
-const drawMeasureTimeTip = (ctx, rect, value, unit) => {
-  ctx.fillStyle = 'rgba(49, 122, 247, 1)';
-  ctx.roundRect(rect.x, rect.y, rect.width, rect.height, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '9px sans-serif';
-  let displayValue = value;
-  if (unit === 'ns' && value < 1) {
-    displayValue = '<1';
-  }
-  const text = `${displayValue}${unit}`;
-  const textWidth = ctx.measureText(text).width;
-  const textStart = rect.x + ((rect.width - textWidth) / 2);
-  ctx.fillText(text, textStart, 25);
-};
-
-const drawMeasureTimeRange = (ctx, startx, endx) => {
-  let startX = startx;
-  let endX = endx;
-  if (endx > viewState.canvasCssWidth) {
-    endX = viewState.canvasCssWidth;
-  }
-  if (startx > endx) {
-    startX = endx;
-    endX = startx;
-  }
-  const range = Math.abs(endx - startx);
-  const timerange = Math.abs(xToTime(endx) - xToTime(startx));
-  let { value, unit } = formatTimeWithUnit(timerange * 1000 / tsScale.value);
-  const RectWidth = 46;
-  const RectHigh = 12;
-
-  // 绘制边距线
-  ctx.strokeStyle = 'rgba(49, 122, 247, 1)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(startX, 10);
-  ctx.lineTo(startX, 30);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(endX, 10);
-  ctx.lineTo(endX, 30);
-  ctx.stroke();
-
-  const distance = (range - RectWidth) / 2;
-  let rect = {
-    x: startX + distance,
-    y: 15,
-    width: RectWidth,
-    height: RectHigh,
-  };
-  // 绘制长方形
-  if (range < RectWidth + 10) {
-    rect.x = startX - 40;
-    if (startX < 40) {
-      rect.x = endX + 5;
-    }
-    drawMeasureTimeTip(ctx, rect, value, unit);
-    return;
-  }
-  drawMeasureTimeTip(ctx, rect, value, unit);
-  // 绘制箭头
-  drawMeasureArrow(ctx, startX, endX, distance);
 };
 
 const measureMouseMove = (e) => {
@@ -3962,6 +2825,178 @@ const isCoreUtilizationSupported = (isSelection, process = null) => {
     }
   }
 };
+// session 负责核心命中/选中/依赖/时间轴/transform 逻辑；本组件保存视图特有状态与逻辑。
+const host = {
+  manager: swimDataManager,
+  isDarkTheme,
+  childContextMap,
+  getTimelineComponent: () => timelineComponent,
+  getGlobalConnectionCanvas: () => globalConnectionCanvas,
+  getGlobalMeasureCanvas: () => globalMeasureCanvas,
+  getPinnedThreadsComponent: () => pinnedthreadsComponent,
+  isThreeColumn: () => props.isThreeColumn,
+  getUserConfig: () => userConfig,
+  getStartEventId: () => startEventId,
+  getEndEventId: () => endEventId,
+  updatePanelState: (event, processKey, showkernelDetail) => updatePanelState(event, processKey, showkernelDetail),
+  highlightAicpu: (process, processKey, isResize) => highlightAicpu(process, processKey, isResize),
+  handleMixSubEventClick: (event, processKey, pathLocked) => handleMixSubEventClick(event, processKey, pathLocked),
+  handleMixNormalEventClick: (event, processKey) => handleMixNormalEventClick(event, processKey),
+  resetMaxScheduleState: () => resetMaxScheduleState(),
+  onSelectEventStart: () => {
+    ++resetScheduleToken;
+  },
+  clearResizeFullRenderTimer: () => clearTimeout(resizeFullRenderTimer),
+  onRenderDetails: () => {
+    const event = isPathLockStatus.value ? canvasclickedEvent.value : selectedEvent.value;
+    detailComponent?.value.showDependencies(event, 'both');
+  },
+  // 本组件的 transform 后处理（延迟依赖线重绘、AICPU、三栏、选中框等）在 onAfterTransform 中执行。
+  transformPostProcessing: 'host',
+  onAfterTransform: (needClean) => completeAfterTransform(needClean),
+  nextSelectEventToken: () => {
+    ++selectEventToken;
+    return selectEventToken;
+  },
+  isSelectEventTokenCurrent: (token) => token === selectEventToken,
+};
+
+const session = createSwimGraphSession(coreState, host);
+
+const {
+  findEventAtPosition,
+  selectEvent,
+  renderDependencyLines,
+  renderEvent,
+  resetState,
+  transformCanvasOnly,
+  renderTwoTimeline,
+  renderFixedTimeline,
+  renderTimeline,
+  timeToX,
+  xToTime,
+  xToFixedTime,
+  durationToWidth,
+  calculateGridInterval,
+  drawFixedTimelineSlider,
+  drawMeasureTimeRange,
+  updateEventPosition,
+  drawDependencyHighlight,
+} = session;
+
+const render = () => {
+  perfLogger.time('render');
+  session.render();
+  perfLogger.timeEnd('render');
+  perfLogger.measure('end to end', perfLogger.getStartTime());
+};
+
+const transform = (needClean = false) => {
+  perfLogger.time('time of transform');
+  session.transform(needClean);
+};
+
+function completeAfterTransform(needClean) {
+  if (needClean) {
+    return;
+  }
+  // 三栏联动锁定态：只保留锁定三态高亮与范围框，不绘制依赖节点/依赖线
+  const skipDependency = props.isThreeColumn && isLockStatus.value;
+  clearTimeout(depLinesTimer);
+  if (!skipDependency) {
+    depLinesTimer = setTimeout(() => {
+      // 定时器可能在锁定/解锁后触发：锁定态跳过；无选中时清空依赖画布，避免补画上一次的依赖线
+      if (props.isThreeColumn && isLockStatus.value && !isPathLockStatus.value) {
+        return;
+      }
+      if (!selectedEvent.value && !searchedEvent.value) {
+        if (globalConnectionCanvas.value) {
+          globalConnectionCanvas.value.clearCanvas();
+        }
+        // 路径锁定的依赖由 pathLockedEvent 单独绘制，不能在这里清
+        if (!isPathLockStatus.value) {
+          for (const [key] of swimDataManager.getAllProcesses().entries()) {
+            childContextMap.threadEvent.clearDependencyLines(key);
+          }
+        }
+        return;
+      }
+      if (freezeVisibleRange.value) {
+        if (globalConnectionCanvas.value) {
+          globalConnectionCanvas.value.clearCanvas();
+        }
+      } else {
+        renderDependencyLines();
+        drawDependencyHighlight();
+        for (const [processKey, process] of swimDataManager.getAllProcesses().entries()) {
+          const shouldHighlightAicpu = processExpanded.get(processKey) && selectedEvent.value && (process.type === 'aicpu' || selectedEvent.value.originalThreadName);
+          if (shouldHighlightAicpu) {
+            highlightAicpu(process, processKey, true);
+          }
+        }
+      }
+    }, 50);
+  }
+
+  if (globalConnectionCanvas.value) {
+    globalConnectionCanvas.value.clearCanvas();
+  }
+
+  // 联动锁定时清空依赖画布与依赖高亮，避免残留上一次选择的依赖线
+  for (const [key] of swimDataManager.getAllProcesses().entries()) {
+    if (processExpanded.get(key)) {
+      childContextMap.threadEvent.clearDependencyLines(key);
+    }
+  }
+  if (skipDependency) {
+    dependencyHighlightEvent.value = null;
+  }
+
+  if (!skipDependency) {
+    const depKey = selectedEvent.value?.pid?.toString();
+    if (depKey && processExpanded.get(depKey) && selectedEvent.value) {
+      const depCanvas = document.querySelector(`[data-dep-process-key="${depKey}"]`);
+      if (depCanvas) {
+        const depCtx = depCanvas.getContext('2d');
+        depCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+        depCtx.clearRect(0, 0, depCanvas.width / devicePixelRatio, depCanvas.height / devicePixelRatio);
+        updateEventPosition(selectedEvent.value);
+        childContextMap.threadEvent.highlightEvent(depCtx, selectedEvent.value, depKey, true);
+      }
+    }
+    drawDependencyHighlight();
+    for (const [processKey, process] of swimDataManager.getAllProcesses().entries()) {
+      const shouldHighlightAicpu = processExpanded.get(processKey) && selectedEvent.value && (process.type === 'aicpu' || selectedEvent.value.originalThreadName);
+      if (shouldHighlightAicpu) {
+        highlightAicpu(process, processKey, true);
+      }
+    }
+  }
+  if (isPathLockStatus.value && canvasclickedEvent.value) {
+    const event = canvasclickedEvent.value;
+    const processKey = event.pid?.toString();
+    if (processKey && processExpanded.get(processKey)) {
+      childContextMap.threadEvent.updatePathLockedHighlightOnTransform();
+    }
+  }
+  drawMeasureTime();
+  timelineComponent.value.flagRender();
+  if (props.isThreeColumn) {
+    childContextMap.threadEvent.resizeDrawBoundary();
+    childContextMap.threadEvent.toggleLock();
+  }
+  if (mulDetailsExpanded.value && !isMeasureModel.value) {
+    childContextMap.threadEvent.drawSelectionBox();
+    childContextMap.threadEvent.drawSelectionHightlight();
+  }
+  perfLogger.timeEnd('time of transform');
+  // 缩放/水平滚动后鼠标物理位置未变，浏览器不补发 mousemove：主动重检 hover 命中
+  // hover 选定态下不重检：选定态保持当前渲染，hover 重检会覆盖选定样式
+  if (props.isThreeColumn && !isLockStatus.value && !childContextMap.threadEvent.isHoverLockStatus() && !childContextMap.threadEvent.isPyHoverRendering()) {
+    childContextMap.threadEvent.retriggerHoverAtMousePosition();
+  }
+}
+
 defineExpose({
   setPageState,
   loadTraceData,
@@ -4181,6 +3216,8 @@ provide('swimGraphMethods', {
   },
   highlightPinnedEvent: (event, isTemp) => {pinnedthreadsComponent?.value?.highlightPinnedEvent(event, true, true, isTemp)},
   drawFixedTimelineSlider,
+  drawMeasureTimeRange,
+  updateEventPosition,
   drawEventThread: (thread, eventCtx, threadY, processKey) => {
     childContextMap.threadEvent.drawEventThread(thread, eventCtx, threadY, processKey);
   },

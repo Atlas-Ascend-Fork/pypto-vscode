@@ -62,6 +62,14 @@
       :style="{ pointerEvents: 'none', visibility: isThreeColumn && isLockStatus ? 'hidden' : 'visible' }"></canvas>
     <canvas class="hover-events-canvas" :data-hover-process-key="processKey" style="pointer-events: none"></canvas>
     <canvas class="background-events-canvas" :data-background-process-key="processKey" style="pointer-events: none"></canvas>
+    <div
+      v-for="(row, index) in proCurrentChannelRows"
+      :key="index"
+      class="pro-current-subcore-channel-row"
+      :data-thread-name="row.threadName"
+      :style="{ top: `${row.top}px`, height: `${row.height}px` }"
+    ></div>
+    <div v-if="proHoverRowStyle" class="pro-hover-thread-row" :style="proHoverRowStyle"></div>
     <canvas class="wrap-container-canvas" :data-wrap-container-process-key="processKey" style="pointer-events: none"></canvas>
     <canvas class="mix-dependency-canvas" :data-mix-dep-process-key="processKey" style="pointer-events: none"></canvas>
     <canvas class="line-events-canvas" :data-line-process-key="processKey" style="pointer-events: none"></canvas>
@@ -75,11 +83,12 @@
   
 <script setup>
 import { useI18n } from 'vue-i18n';
-import { inject, onMounted, onUnmounted, watch, ref, provide, reactive } from 'vue';
-import { COLOR_CFG, DEP_MODE, ctxs, drawArrow, devicePixelRatio, getDevicePixelRatio, formatTimeWithUnit, getFontStyle, updateProcessSize, getCanvasCSSHeight, getWrapLabelCache, 
-  getThreadHeight, getThreadStartY, getVisibleYRange, isThreadInViewport, eventTextSize, nodeSpaceMin, clearWholeProcess,
+import { inject, onMounted, onUnmounted, watch, ref, provide, reactive, computed } from 'vue';
+import { COLOR_CFG, DEP_MODE, ctxs, drawArrow, devicePixelRatio, getDevicePixelRatio, formatTimeWithUnit, getFontStyle, getCanvasCSSHeight, getWrapLabelCache,
+  getThreadHeight as getThreadHeightBase, getThreadStartY as getThreadStartYBase, updateProcessSize as updateProcessSizeBase, getVisibleYRange, isThreadInViewport, isThreadVisibleInProcess, eventTextSize, nodeSpaceMin, clearWholeProcess,
   renderWrapLabel, renderMixDependenciesAll, renderWrapContainerBox, drawBezierDashedLine, renderWrapLabelRow, collectSubEventDependencyPathNodesWithControl,
-  findVisibleEventRange,
+  setupHighDPICanvas,
+  findVisibleEventRange as findVisibleEventRangeBase,
   FAKE_CORE_KEYWORD
 } from '../swimGraphUtils';
 import { isEqual, throttle, debounce } from 'lodash-es';
@@ -94,9 +103,9 @@ import { swimConfig } from '../../welcome/guideStepsConfig';
 import swimGraphThreadLockMenu from './swimGraphThreadLockMenu.vue';
 import { getQuery } from '@/core/query';
 import { getPositionByTime, getWidthByDuration, collectRelevantEdges } from './processInfo';
-import { swimDataManager } from '../swimData';
 import { Animation } from './animation';
-import { keyboardState, isKeyPressed, Zoom, Pan } from '../state/swimGraphKeyboardState';
+import { isKeyPressed, Zoom, Pan } from '../state/swimGraphKeyboardState';
+import { useSwimDataManager, useSwimKeyboardState, useSwimThreadCache } from '../swimGraphInstance';
 const containerRef = ref(null);
 const { isDarkTheme } = inject('root');
 const { t: $t } = useI18n();
@@ -202,6 +211,7 @@ const {
   pathLockedEvent,
   highlightedPaths,
   mixRelatedPaths,
+  proSelection,
   swimlaneContainer,
   swimMainView,
   lane2line,
@@ -217,6 +227,7 @@ const {
   lineTooltipStyle,
   timelineState,
   processExpanded,
+  proFunctionLanesAlwaysVisible,
   mulDetailsExpanded,
   measureDetailsData,
   rootHashes,
@@ -283,6 +294,14 @@ const {
 
 const { addChildContext } = inject('swimGraphContext');
 const { userConfig, textOption } = inject('swimGraphCfg');
+
+const swimDataManager = useSwimDataManager();
+const threadCache = useSwimThreadCache();
+const keyboardState = useSwimKeyboardState();
+const getThreadHeight = (...args) => getThreadHeightBase(...args, threadCache);
+const getThreadStartY = (...args) => getThreadStartYBase(...args, threadCache);
+const updateProcessSize = (...args) => updateProcessSizeBase(...args, swimDataManager, threadCache);
+const findVisibleEventRange = (...args) => findVisibleEventRangeBase(...args, swimDataManager);
 let mousePosition = null;
 
 const SNAP_FACTOR = 0.4;
@@ -299,9 +318,9 @@ let currentPanOffsetPx = 0;
 let animationFrameCount = 0;
 const FRAME_SKIP = 2;
 // 创建渲染实例
-const eventRenderer = new EventRender({...swimGraphState, colorCfg, userConfig});
-const measureRenderer = new MeatureRender({...swimGraphState, colorCfg}, $t('lessThan0'));
-const threeRender = new ThreeRender({...swimGraphState, isKeyPressed});
+const eventRenderer = new EventRender({...swimGraphState, colorCfg, userConfig, manager: swimDataManager});
+const measureRenderer = new MeatureRender({...swimGraphState, colorCfg, manager: swimDataManager}, $t('lessThan0'));
+const threeRender = new ThreeRender({...swimGraphState, isKeyPressed, manager: swimDataManager});
 // 定义props
 const props = defineProps({
   processKey: {
@@ -1123,7 +1142,10 @@ const postMessage = (message) => {
 };
 
 function highlightThreadOnHover(y, backgroundCanvasRef, backgroundCanvasCtx) {
-  if (!(y > 0 && y < backgroundCanvasRef.offsetHeight - 1)) { return };
+  const canvasHeight = backgroundCanvasRef.offsetHeight
+    || getActiveEventCanvas(props.processKey)?.clientHeight
+    || 0;
+  if (!(y > 0 && y < canvasHeight - 1)) { return };
   let threadId = 0;
   let curY = 0;
   let curId = 0;
@@ -1383,8 +1405,9 @@ function handleAltMeasureHoverBranch(e, hoveredEvent, uiCtx) {
 
 function maybeDrawConnectorPreview(preData, lastData, nodeSpacingX, uiCtx) {
   if (!preData || !lastData || measureState.isMeasureFixed) { return };
-  const divElement = document.getElementsByClassName('swimlane-container');
-  const scrollWidth = divElement[0].offsetWidth - divElement[0].clientWidth;
+  const canvasRef = document.querySelector(`[data-process-key="${props.processKey}"]`);
+  const scrollContainer = canvasRef?.closest('.swimlane-container, .pro-chart-process-container');
+  const scrollWidth = scrollContainer ? scrollContainer.offsetWidth - scrollContainer.clientWidth : 0;
   const actSpacingX = nodeSpacingX * viewState.pixelScale;
   if (actSpacingX <= 3) { return };
   const { canvasWidth } = viewState;
@@ -1492,6 +1515,9 @@ function handleCtrlDragPan(e, canvasRef) {
 }
 
 const handleAltMove = (e, hoverInfo, refs) => {
+  if (refs?.uiCanvasRef) {
+    ensureFeatureCanvas(props.processKey, refs.uiCanvasRef);
+  }
   const hoveredEvent = hoverInfo?.event;
   const { uiCtx } = refs;
   handleAltMeasureHoverBranch(e, hoveredEvent, uiCtx);
@@ -1608,7 +1634,10 @@ const handleMouseMove = (e) => {
 const handleMouseMoveThrottle = throttle((e) => {
   const refs = getCanvasRefs(props.processKey);
   if (!refs || !mousePosition) { return };
-  const { canvasRef, uiCtx, backgroundCanvasRef, backgroundCanvasCtx } = refs;
+  const { canvasRef, uiCtx, uiCanvasRef, backgroundCanvasRef, backgroundCanvasCtx } = refs;
+  if (e.altKey || measureState.isMeasureFixed) {
+    ensureFeatureCanvas(props.processKey, uiCanvasRef);
+  }
 
   const validateData = altClickData.preData && altClickData.lastData;
   if (validateData && !e.altKey && !measureState.isMeasureFixed) {
@@ -1817,7 +1846,7 @@ const updateCursorState = (e, hoveredEvent, x, y, canvasRef) => {
 
 const drawSelectionBoxCanvas = (startLocalX, startLocalY, endLocalX, endLocalY, processKey) => {
   const uiCanvasRef = document.querySelector(`[data-selection-process-key="${processKey}"]`);
-  const uiCtx = uiCanvasRef.getContext('2d');
+  const uiCtx = ensureFeatureCanvas(processKey, uiCanvasRef);
   if (!uiCtx) {
     return;
   }
@@ -1870,7 +1899,7 @@ const drawSelectionHightlight = () => {
   const highlightProcessKey = draggingSelectionProcessKey.value || props.processKey;
   const canvasRef = document.querySelector(`[data-selection-process-key="${highlightProcessKey}"]`);
   if (!canvasRef) { return };
-  const ctx = canvasRef.getContext('2d');
+  const ctx = ensureFeatureCanvas(highlightProcessKey, canvasRef);
   selectionEvents.forEach(eventItem => {
     onSelectionEvent(eventItem, ctx, highlightProcessKey, true);
   });
@@ -2500,7 +2529,10 @@ const resizeCanvas = () => {
   if (!canvasRef || !swimlaneContainer.value) { return };
 
   const containerRect = swimlaneContainer.value.getBoundingClientRect();
-  updateProcessSize(props.process, props.processKey, containerRect, layout, lane2line, viewState, isMixMode?.value);
+  updateProcessSize(props.process, props.processKey, containerRect, layout, lane2line, viewState, isMixMode?.value, swimDataManager, undefined, {
+    processExpanded,
+    proFunctionLanesAlwaysVisible: !!proFunctionLanesAlwaysVisible?.value,
+  });
 };
 
 const clearEventDrawdata = (process, processKey) => {
@@ -2554,8 +2586,14 @@ const transformEvents = (process, processKey, skipViewportFilter = false) => {
       const key = thread.isCounter ? thread.threadName : thread.tid;
       const threadY = getThreadStartY(process, processKey, key, lane2line, layout);
       const threadHeight = getThreadHeight(processKey, key, lane2line, layout, thread.isCounter);
+      if (isProFunctionLanesMode() && !isThreadVisible(thread, processKey)) {
+        continue;
+      }
       if (!skipViewportFilter && !isThreadInViewport(threadY, threadHeight, top, bottom)) {
         continue;
+      }
+      if (isProFunctionLanesMode() && proThreadDrawDataWidth.get(thread) !== viewState.canvasCssWidth) {
+        computeEventThreadDrawData(thread, threadY, processKey);
       }
       if (thread.isCounter) {
         thread._counterBaseY = threadY + layout.counterHeight;
@@ -2573,6 +2611,56 @@ const transformEvents = (process, processKey, skipViewportFilter = false) => {
   if (eventCtx) {
     drawThreadSeparators(eventCtx, process, processKey);
   }
+};
+
+function getFunctionSegmentMeta(event) {
+  const functionSegments = event?.args?.function_segments;
+  if (!Array.isArray(functionSegments) || functionSegments.length === 0) {
+    return {};
+  }
+  return {
+    functionSegments,
+    renderStartTime: event.renderStartTime ?? event.startTime,
+    renderEndTime: event.renderEndTime ?? event.endTime,
+  };
+}
+
+const proFunctionEventCache = new WeakMap();
+
+// 函数轨道事件按线程缓存，避免每帧重复按 id 查询。
+const getFunctionThreadEvents = (thread) => {
+  let events = proFunctionEventCache.get(thread);
+  if (!events) {
+    events = thread.eventIds.map((eventId) => swimDataManager.getEventById(eventId));
+    proFunctionEventCache.set(thread, events);
+  }
+  return events;
+};
+
+// 缩放冻结期间按当前视野取函数轨道事件，使聚合范围与当前视口一致。
+const getFunctionTimeRange = (thread) => {
+  const frozenRange = { startTime: timelineState.startTime, endTime: timelineState.endTime };
+  if (!isProFunctionLanesMode() || thread.kind !== 'function' || !freezeVisibleRange.value) {
+    return frozenRange;
+  }
+  const width = viewState.canvasCssWidth;
+  const timeRange = viewState.timeRange;
+  const scale = viewState.scale;
+  if (!width || !timeRange || !scale) {
+    return frozenRange;
+  }
+  const startTime = viewState.minTime - (viewState.offsetX / (width * scale)) * timeRange;
+  return { startTime, endTime: startTime + timeRange / scale };
+};
+
+const shouldUseSliceMipmap = (thread) => {
+  if (!thread?._sliceMipmap) {
+    return false;
+  }
+  if (!thread._proMipmapVisual) {
+    return true;
+  }
+  return !(proSelection?.active || selectedEvent.value || searchedEvent.value || pathLockedEvent.value || isLockStatus.value);
 };
 
 const drawTransformEvent = (thread, eventCtx, isPinned = false, processKey = '', threadKey = '') => {
@@ -2607,17 +2695,19 @@ const drawTransformEvent = (thread, eventCtx, isPinned = false, processKey = '',
       }
     } else if (!drawColorDatas.length) {
       const { eventIds } = thread;
+      const visibleTimeRange = getFunctionTimeRange(thread);
       const { leftBound, rightBound } = findVisibleEventRange(
-        thread, timelineState.startTime, timelineState.endTime
+        thread, visibleTimeRange.startTime, visibleTimeRange.endTime
       );
       const canvasPixelWidth = viewState.canvasCssWidth;
 
-      if (thread._sliceMipmap) {
+      if (shouldUseSliceMipmap(thread)) {
         const resolution = calcResolution(
-          timelineState.startTime, timelineState.endTime, canvasPixelWidth
+          visibleTimeRange.startTime, visibleTimeRange.endTime, canvasPixelWidth,
+          thread._proMipmapVisual ? thread._proMipmapPixelThreshold : undefined
         );
         const buckets = thread._sliceMipmap.query(
-          timelineState.startTime, timelineState.endTime, resolution
+          visibleTimeRange.startTime, visibleTimeRange.endTime, resolution
         );
         const eventDatas = [];
         let durBucketCount = 0;
@@ -2658,17 +2748,20 @@ const drawTransformEvent = (thread, eventCtx, isPinned = false, processKey = '',
         if (processKey && threadKey) {
           swimDataManager.updateThreadProperty(processKey, threadKey, { _visibleDrawDatas: eventDatas, _isMipmapMode: true });
         }
-        const isDimmed = !!(selectedEvent.value || searchedEvent.value) && !isPinned;
+        const isDimmed = !proSelection?.active && !!(selectedEvent.value || searchedEvent.value) && !isPinned;
         eventRenderer.drawEvent(eventDatas, eventCtx, isDimmed, isPinned);
       } else {
+        const functionEvents = isProFunctionLanesMode() && thread.kind === 'function'
+          ? getFunctionThreadEvents(thread)
+          : null;
         let eventDatas = [];
         for (let i = leftBound; i < rightBound; i++) {
-          const event = swimDataManager.getEventById(eventIds[i]);
+          const event = functionEvents ? functionEvents[i] : swimDataManager.getEventById(eventIds[i]);
           const { drawData } = event;
           if (!drawData) {
             continue;
           }
-          if (event.renderEndTime < timelineState.startTime || event.renderStartTime > timelineState.endTime) {
+          if (event.renderEndTime < visibleTimeRange.startTime || event.renderStartTime > visibleTimeRange.endTime) {
             drawData.show = false;
             continue;
           }
@@ -2680,7 +2773,7 @@ const drawTransformEvent = (thread, eventCtx, isPinned = false, processKey = '',
         if (processKey && threadKey) {
           swimDataManager.updateThreadProperty(processKey, threadKey, { _visibleDrawDatas: eventDatas, _isMipmapMode: false });
         }
-        const isDimmed = !!(selectedEvent.value || searchedEvent.value) && !isPinned;
+        const isDimmed = !proSelection?.active && !!(selectedEvent.value || searchedEvent.value) && !isPinned;
         eventRenderer.drawEvent(eventDatas, eventCtx, isDimmed, isPinned);
       }
     }
@@ -2708,7 +2801,10 @@ const renderProcessEvents = (process, processKey) => {
   // 确保画布尺寸正确
   if (canvasRef.width === 0 || canvasRef.height === 0) {
     const containerRect = swimlaneContainer.value.getBoundingClientRect();
-    updateProcessSize(process, processKey, containerRect, layout, lane2line, viewState, isMixMode?.value);
+    updateProcessSize(process, processKey, containerRect, layout, lane2line, viewState, isMixMode?.value, swimDataManager, undefined, {
+      processExpanded,
+      proFunctionLanesAlwaysVisible: !!proFunctionLanesAlwaysVisible?.value,
+    });
   }
   let { eventCtx, backgroundCtx } = ctxs[processKey];
   for (const ctx of Object.values(ctxs[processKey])) {
@@ -2733,7 +2829,7 @@ const renderProcessEvents = (process, processKey) => {
     drawThreads(process, processKey, eventCtx);
   }
   
-  if (processExpanded.get(processKey)) {
+  if (processExpanded.get(processKey) || isProFunctionLanesMode()) {
     highlightThread(process, processKey, backgroundCtx);
     drawThreadSeparators(eventCtx, process, processKey);
   }
@@ -2910,6 +3006,9 @@ const renderMixPinnedThread = (thread, eventCtx, threadY, processKey) => {
 };
 
 const highlightThread = (process, processKey, backgroundCtx) => {
+  if (!backgroundCtx) {
+    return;
+  }
   if (curThread.value != '') {
     const [curProcess, lane] = curThread.value.split('-');
     const curLane = parseInt(lane);
@@ -2977,9 +3076,20 @@ const drawMixThreads = (process, processKey, ctx) => {
 };
 
 const drawNormalThreads = (process, processKey, ctx) => {
+  const proLaneMode = isProFunctionLanesMode();
+  const viewport = proLaneMode ? getViewPortYRange(processKey, process) : null;
   for (const [threadKey, thread] of process.threads.entries()) {
     const key = thread.isCounter ? thread.threadName : thread.tid;
     const threadY = getThreadStartY(process, processKey, key, lane2line, layout);
+    if (proLaneMode) {
+      if (!isThreadVisible(thread, processKey)) {
+        continue;
+      }
+      const threadHeight = getThreadHeight(processKey, key, lane2line, layout, thread.isCounter);
+      if (!isThreadInViewport(threadY, threadHeight, viewport.top, viewport.bottom)) {
+        continue;
+      }
+    }
     drawSingleThread(thread, ctx, threadY, processKey);
   }
 };
@@ -3039,6 +3149,84 @@ const getThreadInfo = (processKey, tid) => {
   return null;
 };
 
+const isThreadVisible = (thread, processKey = props.processKey) => {
+  return isThreadVisibleInProcess(
+    thread,
+    !!processExpanded.get(processKey),
+    !!proFunctionLanesAlwaysVisible?.value,
+  );
+};
+
+const isProFunctionLanesMode = () => !!proFunctionLanesAlwaysVisible?.value;
+
+const ensureFeatureCanvas = (processKey, canvas) => {
+  if (!canvas) {
+    return null;
+  }
+  const eventCanvas = getActiveEventCanvas(processKey);
+  if (!eventCanvas) {
+    return canvas.getContext('2d');
+  }
+  const width = parseFloat(eventCanvas.style.width) || eventCanvas.clientWidth;
+  const height = parseFloat(eventCanvas.style.height) || eventCanvas.clientHeight;
+  if (!width || !height) {
+    return canvas.getContext('2d');
+  }
+  const dpr = getDevicePixelRatio();
+  if (canvas.width !== width * dpr || canvas.height !== height * dpr
+    || canvas.style.width !== `${width}px` || canvas.style.height !== `${height}px`) {
+    canvas.style.display = 'block';
+    return setupHighDPICanvas(canvas, width, height);
+  }
+  canvas.style.display = 'block';
+  return canvas.getContext('2d');
+};
+
+const proCurrentChannelRows = computed(() => {
+  if (!proSelection?.active || proSelection.channelSubcoreIndex !== props.process.subcoreIndex) {
+    return [];
+  }
+  if (!processExpanded.get(props.processKey)) {
+    return [];
+  }
+  const rows = [];
+  for (const thread of props.process.threads.values()) {
+    if (thread.kind === 'function') {
+      continue;
+    }
+    const threadKey = thread.isCounter ? thread.threadName : thread.tid;
+    rows.push({
+      threadName: thread.threadName,
+      top: getThreadStartY(props.process, props.processKey, threadKey, lane2line, layout),
+      height: getThreadHeight(props.processKey, threadKey, lane2line, layout, thread.isCounter),
+    });
+  }
+  return rows;
+});
+
+const proHoverRowStyle = computed(() => {
+  if (!isProFunctionLanesMode() || !curThread.value) {
+    return null;
+  }
+  const [processKey, indexText] = curThread.value.split('-');
+  if (processKey !== props.processKey) {
+    return null;
+  }
+  const index = parseInt(indexText, 10);
+  const entries = Array.from(props.process.threads.values());
+  const visible = processExpanded.get(props.processKey) ? entries : entries.filter((thread) => thread.kind === 'function');
+  const thread = visible[index];
+  if (!thread) {
+    return null;
+  }
+  const threadKey = thread.isCounter ? thread.threadName : thread.tid;
+  const threadY = getThreadStartY(props.process, props.processKey, threadKey, lane2line, layout);
+  const threadHeight = getThreadHeight(props.processKey, threadKey, lane2line, layout, thread.isCounter);
+  return { top: `${threadY}px`, height: `${threadHeight}px` };
+});
+// 记录函数轨道/通道线程事件几何对应的 canvas 宽度；宽度变化时据此重算。
+const proThreadDrawDataWidth = new WeakMap();
+
 const isEventInTimeRange = (event) => {
   return !(event.endTime < timelineState.startTime || event.startTime > timelineState.endTime);
 };
@@ -3047,10 +3235,11 @@ const updateEventDrawData = (event, isDimmed, processKey) => {
   if (!event.drawData) { return };
 
   if (!isDimmed) {
-    const { fillColor, fontColor, strokeColor } = getEventColor(event, eventRenderer.deps, processKey, false, false);
+    const { fillColor, fontColor, strokeColor, stripState } = getEventColor(event, eventRenderer.deps, processKey, false, true);
     event.drawData.rectColor = fillColor;
     event.drawData.strokeColor = strokeColor;
     event.drawData.fontColor = fontColor;
+    event.drawData.stripState = stripState;
   }
   event.drawData.show = true;
 };
@@ -3285,6 +3474,9 @@ const changeNormalNodeColor = (process, processKey, isDimmed, drawDatas, viewpor
     if (thread.isCounter) {
       break;
     }
+    if (isProFunctionLanesMode() && !isThreadVisible(thread, processKey)) {
+      continue;
+    }
     const threadY = getThreadStartY(process, processKey, thread.tid, lane2line, layout);
     const threadHeight = getThreadHeight(processKey, thread.tid, lane2line, layout, thread.isCounter);
     const inViewport = !(threadY + threadHeight <= top || threadY >= bottom);
@@ -3292,7 +3484,7 @@ const changeNormalNodeColor = (process, processKey, isDimmed, drawDatas, viewpor
       maxThreadY = Math.max(maxThreadY, threadY + threadHeight);
     }
 
-    if (thread._sliceMipmap && thread._visibleDrawDatas) {
+    if (thread._sliceMipmap && thread._visibleDrawDatas && shouldUseSliceMipmap(thread)) {
       for (const drawData of thread._visibleDrawDatas) {
         if (!drawData || !drawData.show)
         {
@@ -3321,9 +3513,11 @@ const changeNormalNodeColor = (process, processKey, isDimmed, drawDatas, viewpor
     for (let i = leftBound; i < rightBound; i++) {
       const event = swimDataManager.getEventById(eventIds[i]);
       if (event.renderEndTime < timelineState.startTime || event.renderStartTime > timelineState.endTime) {
-        event.drawData.show = false;
-        event.drawData.text = '';
-        swimDataManager.updateEvent(event.id, { drawData: event.drawData });
+        if (event.drawData) {
+          event.drawData.show = false;
+          event.drawData.text = '';
+          swimDataManager.updateEvent(event.id, { drawData: event.drawData });
+        }
         continue;
       }
       if (event.drawData) {
@@ -3337,6 +3531,14 @@ const changeNormalNodeColor = (process, processKey, isDimmed, drawDatas, viewpor
   }
   
   return maxThreadY;
+};
+
+const refreshSelectionColors = (processKey) => {
+  if (!processKey || !ctxs[processKey]) { return };
+  const process = swimDataManager.getProcess(processKey);
+  if (!process) { return };
+  updateProcessDrawData(process, processKey);
+  changeNodeColor(processKey, false);
 };
 
 const changeNodeColor = (processKey, isDimmed=false, needText=true) => {
@@ -3356,7 +3558,7 @@ const changeNodeColor = (processKey, isDimmed=false, needText=true) => {
     maxThreadY = changeNormalNodeColor(process, processKey, isDimmed, drawDatas, { top, bottom });
   }
 
-  if (processExpanded.get(processKey)) {
+  if (processExpanded.get(processKey) || isProFunctionLanesMode()) {
     eventCtx.clearRect(0, 0, viewState.clearWidth, maxThreadY + 1);
     eventRenderer.drawEvent(drawDatas, eventCtx, isDimmed);
     if (needText) {
@@ -3396,6 +3598,10 @@ const clearDependencyLines = (processKey) => {
 const drawDependencyLines = (process, processKey, mode) => {
   const ctx = clearDependencyLines(processKey);
   if (!ctx || !(selectedEvent.value || searchedEvent.value)) { return };
+  const dependencyCanvasRef = document.querySelector(`[data-dep-process-key="${processKey}"]`);
+  if (dependencyCanvasRef) {
+    ensureFeatureCanvas(processKey, dependencyCanvasRef);
+  }
   ctx.lineWidth = 1;
   if (selectedEvent.value) {
     if (isPathLockStatus.value) {
@@ -3422,6 +3628,10 @@ const drawMaxScheduleLine = (startEvent, endEvent, process, processKey) => {
   const ctx = clearDependencyLines(processKey);
   if (!ctx || !(selectedEvent.value)) {
     return;
+  }
+  const dependencyCanvasRef = document.querySelector(`[data-dep-process-key="${processKey}"]`);
+  if (dependencyCanvasRef) {
+    ensureFeatureCanvas(processKey, dependencyCanvasRef);
   }
   ctx.lineWidth = 1;
   if (selectedEvent.value) {
@@ -3532,7 +3742,7 @@ const highlightEvent = (ctx, event, processKey, stroke=true, highlight=true) => 
     return;
   }
   const { renderInfo } = event;
-  const { fillColor, fontColor } = getEventColor(event, eventRenderer.deps, processKey, highlight, stroke);
+  const { fillColor, fontColor, stripState } = getEventColor(event, eventRenderer.deps, processKey, highlight, stroke);
   const { width } = renderInfo;
   const duration = event.duration ?? (event.endTime - event.startTime);
   const drawData = {
@@ -3540,7 +3750,7 @@ const highlightEvent = (ctx, event, processKey, stroke=true, highlight=true) => 
     rectPixelX: renderInfo.x * devicePixelRatio, rectPixelY: renderInfo.y * devicePixelRatio,
     eventWidth: width, height: renderInfo.height,
     rectColor: fillColor, strokeColor: '', text: '', textX: 0, textY: 0,
-    fontColor, show: true, width, duration,
+    fontColor, show: true, width, duration, stripState, ...getFunctionSegmentMeta(event),
     isAicpu: isAicpuHatchEvent(props.process.type, event, isDeviceView),
   };
   eventRenderer.drawEvent([drawData], ctx);
@@ -3620,11 +3830,15 @@ const drawThreadSeparators = (ctx, process, processKey) => {
   ctx.strokeStyle = colorCfg.splitLineColor;
   ctx.lineWidth = 0.5;
   ctx.setLineDash([]);
+  const proLaneMode = isProFunctionLanesMode();
   for (let i = 0; i < threadKeys.length; i++) {
     const threadKey = threadKeys[i];
     const thread = process.threads.get(threadKey);
     if (thread.isCounter) {
       break;
+    }
+    if (proLaneMode && (!isThreadVisible(thread, processKey) || thread.kind === 'function')) {
+      continue;
     }
     ctx.beginPath();
     ctx.moveTo(0, thread.bottomY);
@@ -3742,8 +3956,11 @@ const computeEventThreadDrawData = (thread, threadY, processKey) => {
     textX: 0, textY: 0, fontColor: '', show: true, pinnedEventY: 0,
   });
   const eventDatas = [];
-  thread.eventIds.forEach((eventId) => {
-    const event = swimDataManager.getEventById(eventId);
+  const functionEvents = isProFunctionLanesMode() && thread.kind === 'function'
+    ? getFunctionThreadEvents(thread)
+    : null;
+  thread.eventIds.forEach((eventId, index) => {
+    const event = functionEvents ? functionEvents[index] : swimDataManager.getEventById(eventId);
     const lineOffset = (event.line || 0) + 1;
     const y = baseY + threadHeight * lineOffset;
     const eventY = y - halfEventHeight;
@@ -3754,12 +3971,18 @@ const computeEventThreadDrawData = (thread, threadY, processKey) => {
       eventDatas.push(drawData);
     }
   });
+  proThreadDrawDataWidth.set(thread, viewState.canvasCssWidth);
   return eventDatas;
 };
 
 const drawEventThread = (thread, ctx, threadY, processKey) => {
+  const proLaneMode = isProFunctionLanesMode();
+  const visible = isThreadVisible(thread, processKey);
+  if (proLaneMode && !visible && !thread.isPinned) {
+    return;
+  }
   const eventDatas = computeEventThreadDrawData(thread, threadY, processKey);
-  if (processExpanded.get(processKey) || thread.isPinned) {
+  if (visible || thread.isPinned) {
     eventRenderer.drawEvent(eventDatas, ctx, false, pinnedStatus.value);
   }
 };
@@ -3784,13 +4007,14 @@ const getDrawData = (ctx, event, eventY, drawData, processKey) => {
   };
 
   const colors = getEventColor(event, eventRenderer.deps, processKey);
-  const { fillColor, fontColor, strokeColor } = colors;
+  const { fillColor, fontColor, strokeColor, stripState } = colors;
   const duration = event.duration ?? (event.endTime - event.startTime);
   const isAicpu = isAicpuHatchEvent(props.process.type, event, isDeviceView);
+  const segmentMeta = getFunctionSegmentMeta(event);
   Object.assign(drawData, {
     rectX: x, rectY: eventY, rectPixelX: x * devicePixelRatio, rectPixelY: eventY * devicePixelRatio,
     eventWidth, height: eventHeight, rectColor: fillColor, strokeColor,
-    fontColor, fontColor, pinnedEventY: eventY, duration, isAicpu});
+    fontColor, stripState, pinnedEventY: eventY, duration, isAicpu, ...segmentMeta});
   if (pinnedStatus.value) {
     Object.assign(event.renderInfo, {x: originalX, y: originalY, width: originalWidth});
     Object.assign(drawData, {rectX: originalX, rectY: originalY, rectPixelX: originalX * devicePixelRatio, 
@@ -3804,26 +4028,33 @@ const getDrawData = (ctx, event, eventY, drawData, processKey) => {
 
 const updateDrawDataColor = (event, deps, processKey) => {
   const colors = getEventColor(event, deps, processKey);
-  const { fillColor, fontColor, strokeColor } = colors;
-  Object.assign(event.drawData, {rectColor: fillColor, strokeColor, fontColor});
+  const { fillColor, fontColor, strokeColor, stripState } = colors;
+  Object.assign(event.drawData, {rectColor: fillColor, strokeColor, fontColor, stripState});
 };
 
 const updateProcessDrawData = (process, processKey) => {
-  if (!processExpanded.get(processKey)) {
+  if (!processExpanded.get(processKey) && !isProFunctionLanesMode()) {
     return;
   }
   for (const [threadKey, thread] of process.threads.entries()) {
+    if (isProFunctionLanesMode() && !isThreadVisible(thread, processKey)) {
+      continue;
+    }
     for (const eventId of thread.eventIds) {
       const event = swimDataManager.getEventById(eventId);
       if (event.isCounter) {
         continue;
       }
       const { drawData } = event;
+      if (!drawData) {
+        continue;
+      }
       const colors = getEventColor(event, eventRenderer.deps, processKey);
-      const { fillColor, fontColor, strokeColor } = colors;
+      const { fillColor, fontColor, strokeColor, stripState } = colors;
       drawData.rectColor = fillColor;
       drawData.strokeColor = strokeColor;
       drawData.fontColor = fontColor;
+      drawData.stripState = stripState;
     }
   }
 };
@@ -3933,6 +4164,9 @@ const renderNormalModeText = (process, ctx, processKey, textRenderCtx, skipViewp
       continue;
     }
     const key = thread.tid;
+    if (isProFunctionLanesMode() && !isThreadVisible(thread, processKey)) {
+      continue;
+    }
     const threadY = getThreadStartY(process, processKey, key, lane2line, layout);
     const threadHeight = getThreadHeight(processKey, key, lane2line, layout, thread.isCounter);
     if (!skipViewportFilter && !isThreadInViewport(threadY, threadHeight, top, bottom)) {
@@ -3975,8 +4209,7 @@ const renderThreadText = (thread, ctx, selectedInfo, isHighlighting, isAicpuProc
   if (thread.isCounter) {
     return false;
   }
-
-  if (thread._isMipmapMode && thread._visibleDrawDatas) {
+  if (thread._isMipmapMode && thread._visibleDrawDatas && shouldUseSliceMipmap(thread)) {
     const visibleEvents = [];
     for (const drawData of thread._visibleDrawDatas) {
       if (!drawData || !drawData.show) continue;
@@ -4001,9 +4234,12 @@ const renderThreadText = (thread, ctx, selectedInfo, isHighlighting, isAicpuProc
     let preData;
     let nextData;
     for (const { event, drawData } of visibleEvents) {
-      const isSelf = selectedEventId === event.id;
-      const hasCurrent = highlightedPaths.has(event.id) || selectedDep.has(event.id);
-      if (isHighlighting && !isSelf && !hasCurrent) {
+      const proActive = !!proSelection?.active;
+      const isSelf = proActive ? proSelection.selectedIds.has(event.id) : selectedEventId === event.id;
+      const hasCurrent = proActive
+        ? proSelection.selectedIds.has(event.id) || proSelection.relatedIds.has(event.id)
+        : highlightedPaths.has(event.id) || selectedDep.has(event.id);
+      if ((proActive || isHighlighting) && !isSelf && !hasCurrent) {
         ctx.fillStyle = colorCfg.eventFontNoColor;
       } else {
         ctx.fillStyle = drawData.fontColor;
@@ -4018,11 +4254,15 @@ const renderThreadText = (thread, ctx, selectedInfo, isHighlighting, isAicpuProc
 
   const visibleEvents = [];
   const { eventIds } = thread;
+  const functionEvents = isProFunctionLanesMode() && thread.kind === 'function'
+    ? getFunctionThreadEvents(thread)
+    : null;
+  const visibleTimeRange = getFunctionTimeRange(thread);
   const { leftBound, rightBound } = findVisibleEventRange(
-    thread, timelineState.startTime, timelineState.endTime
+    thread, visibleTimeRange.startTime, visibleTimeRange.endTime
   );
   for (let i = leftBound; i < rightBound; i++) {
-    const event = swimDataManager.getEventById(eventIds[i]);
+    const event = functionEvents ? functionEvents[i] : swimDataManager.getEventById(eventIds[i]);
     const { drawData } = event;
     if (!drawData || !drawData.show) {
       continue;
@@ -4044,11 +4284,14 @@ const renderThreadText = (thread, ctx, selectedInfo, isHighlighting, isAicpuProc
   let nextData;
   // 批量渲染文本，减少样式切换
   for (const { event, drawData } of visibleEvents) {
-    const isSelf = selectedEventId === event.id;
-      
+    const proActive = !!proSelection?.active;
+    const isSelf = proActive ? proSelection.selectedIds.has(event.id) : selectedEventId === event.id;
+
     // 优化颜色判断逻辑
-    const hasCurrent = highlightedPaths.has(event.id) || selectedDep.has(event.id);
-    if (isHighlighting && !isSelf && !hasCurrent) {
+    const hasCurrent = proActive
+      ? proSelection.selectedIds.has(event.id) || proSelection.relatedIds.has(event.id)
+      : highlightedPaths.has(event.id) || selectedDep.has(event.id);
+    if ((proActive || isHighlighting) && !isSelf && !hasCurrent) {
       ctx.fillStyle = colorCfg.eventFontNoColor;
     } else {
       ctx.fillStyle = drawData.fontColor;
@@ -4314,6 +4557,10 @@ const updatePathLockedHighlightOnTransform = () => {
 };
 
 const measureDistance = (event, processKey) => {
+  const measureCanvasRef = document.querySelector(`[data-ui-process-key="${processKey}"]`);
+  if (measureCanvasRef) {
+    ensureFeatureCanvas(processKey, measureCanvasRef);
+  }
   // 联动模式下屏蔽手动测距（Alt+Click）
   if (isThreeColumn) {
     return;
@@ -4326,6 +4573,10 @@ const measureDistance = (event, processKey) => {
   }
 };
 const measureDistanceZoom = (event, processKey) => {
+  const measureCanvasRef = document.querySelector(`[data-ui-process-key="${processKey}"]`);
+  if (measureCanvasRef) {
+    ensureFeatureCanvas(processKey, measureCanvasRef);
+  }
   if (globalMeasureCanvas.value) {
     globalMeasureCanvas.value.handleDistanceMeasurement(event, processKey, true);
   } else {
@@ -4344,7 +4595,7 @@ const drawEventLine = (x, color, flag) => {
     if (flag === 'over') {
       canvasRef = document.querySelector(`[data-hover-process-key="${processx[0]}"]`);
     }
-    let ctx = canvasRef.getContext('2d');
+    let ctx = ensureFeatureCanvas(processx[0], canvasRef);
     eventRenderer.drawFlagLine(ctx, color, drawX, canvasRef.height);
   }
 };
@@ -5507,6 +5758,67 @@ const distanceMeasurementResize = () => {
   }
   guideDistanceMeasurement();
 };
+const captureProcessCanvasCache = (processKey) => {
+  const processCtxs = ctxs[processKey];
+  if (!processCtxs) {
+    return [];
+  }
+  const cache = [];
+  const { eventCtx } = processCtxs;
+  const source = eventCtx?.canvas;
+  if (source?.width && source?.height) {
+    const copy = document.createElement('canvas');
+    copy.width = source.width;
+    copy.height = source.height;
+    copy.getContext('2d')?.drawImage(source, 0, 0);
+    cache.push({ key: 'eventCtx', source: copy });
+  }
+  return cache;
+};
+
+const restoreProcessCanvasCache = (processKey, cache) => {
+  if (!cache?.length) {
+    return;
+  }
+  const processCtxs = ctxs[processKey];
+  if (!processCtxs) {
+    return;
+  }
+  for (const { key, source } of cache) {
+    const targetCtx = processCtxs[key];
+    if (!targetCtx) {
+      continue;
+    }
+    targetCtx.save();
+    targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+    targetCtx.drawImage(source, 0, 0);
+    targetCtx.restore();
+  }
+};
+
+const renderProcessChannels = (process, processKey) => {
+  if (!ctxs[processKey]) {
+    return;
+  }
+  const { eventCtx } = ctxs[processKey];
+  if (!eventCtx) {
+    return;
+  }
+  for (const [threadKey, thread] of process.threads.entries()) {
+    if (thread.isCounter || thread.kind === 'function') {
+      continue;
+    }
+    if (!isThreadVisible(thread, processKey)) {
+      continue;
+    }
+    const key = thread.isCounter ? thread.threadName : thread.tid;
+    const threadY = getThreadStartY(process, processKey, key, lane2line, layout);
+    drawEventThread(thread, eventCtx, threadY, processKey);
+  }
+  drawThreadSeparators(eventCtx, process, processKey);
+  renderProcessText(process, eventCtx, processKey);
+};
+
 addChildContext('threadEvent', {
   drawLockedOutline,
   isHoverLockStatus: () => isHoverLockStatus.value,
@@ -5523,10 +5835,14 @@ addChildContext('threadEvent', {
   drawMaxScheduleLine,
   drawThreadSeparators,
   changeNodeColor,
+  refreshSelectionColors,
   drawEventLine,
   eraseEventLine,
   getOffset,
   transformEvents,
+  captureProcessCanvasCache,
+  restoreProcessCanvasCache,
+  renderProcessChannels,
   drawSelectionBox,
   drawSelectionHightlight,
   toggleLock,
@@ -5703,5 +6019,14 @@ provide('swimGraphThreadMethods', {
 </script>
 <style scoped>
 @import url("../css/swimGraph/Processes/events.css");
+
+.pro-current-subcore-channel-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: rgba(49, 122, 247, 0.14);
+}
 </style>
   

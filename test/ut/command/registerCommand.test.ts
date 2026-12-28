@@ -26,9 +26,11 @@ vi.mock(import('../../../src/view'), () => ({
   useView: () => ({ editorView: mockEditorView }),
 }));
 
-vi.mock(import('../../../src/utils/file-system'), () => ({
-  readFirstNLines: vi.fn().mockResolvedValue([]),
+vi.mock(import('../../../src/converter/proSwimlaneReader'), () => ({
+  readFileHeadText: vi.fn().mockResolvedValue(''),
+  isProSwimlaneFile: vi.fn().mockResolvedValue(false),
 }));
+
 
 vi.mock(import('../../../src/common/csvReader'), () => ({
   readCsv: vi.fn().mockResolvedValue(undefined),
@@ -65,7 +67,7 @@ import { RegisterCommand, getBasenameWithoutExt } from '../../../src/command/reg
 
 import { commands, window, workspace, Uri } from 'vscode';
 
-import { readFirstNLines } from '../../../src/utils/file-system';
+import { readFileHeadText, isProSwimlaneFile } from '../../../src/converter/proSwimlaneReader';
 import { useView } from '../../../src/view';
 import { SwimGraphMsgHandler } from '../../../src/handler/swimGraphMsgHandler';
 import * as fs from 'fs';
@@ -145,12 +147,13 @@ describe('RegisterCommand.closeAllToolPages', () => {
 describe('RegisterCommand.openView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(readFirstNLines).mockResolvedValue([] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('');
+    vi.mocked(isProSwimlaneFile).mockResolvedValue(false);
   });
 
-  it('routes to computeGraph when content contains entryhash', async () => {
+  it('routes to computeGraph when head contains entryhash', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"entryhash":true}'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('{"entryhash":true}');
     const uri = Uri.file('/test/graph.json');
     await instance.openView('computeGraph', uri);
     expect(mockEditorView.open).toHaveBeenCalledWith(
@@ -163,9 +166,9 @@ describe('RegisterCommand.openView', () => {
     );
   });
 
-  it('routes to swimGraph when content contains traceEvents', async () => {
+  it('routes to swimGraph when head contains traceEvents', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"traceEvents":[]}'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('{"traceEvents":[]}');
     const uri = Uri.file('/test/trace.json');
     await instance.openView('computeGraph', uri);
     expect(mockEditorView.open).toHaveBeenCalledWith(
@@ -178,9 +181,22 @@ describe('RegisterCommand.openView', () => {
     );
   });
 
-  it('routes to swimGraph when content contains tasks', async () => {
+  it('routes to swimGraphPro when head is pypto-pro format (T03)', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"tasks":[]}'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('{"traceEvents":[{"cat":"pypto.busy"}]}');
+    vi.mocked(isProSwimlaneFile).mockResolvedValue(true);
+    const uri = Uri.file('/test/pipeline.instructions.perfetto.json');
+    await instance.openView('computeGraph', uri);
+    expect(mockEditorView.open).toHaveBeenCalledWith(
+      'swimGraphPro',
+      expect.objectContaining({ fsPath: '/test/pipeline.instructions.perfetto.json' }),
+      expect.objectContaining({ title: 'pipeline.instructions.perfetto', query: { isProSwim: true } }),
+    );
+  });
+
+  it('routes to swimGraph when head contains tasks', async () => {
+    const { instance } = createRegisterCommand();
+    vi.mocked(readFileHeadText).mockResolvedValue('{"tasks":[]}');
     const uri = Uri.file('/test/tasks.json');
     await instance.openView('computeGraph', uri);
     expect(mockEditorView.open).toHaveBeenCalledWith('swimGraph', uri, expect.any(Object));
@@ -188,7 +204,7 @@ describe('RegisterCommand.openView', () => {
 
   it('routes to swimGraph for msprof format (array starting with [ and containing pid)', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['[{"pid":1}]'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('[{"pid":1}]');
     const uri = Uri.file('/test/msprof.json');
     await instance.openView('computeGraph', uri);
     expect(mockEditorView.open).toHaveBeenCalledWith(
@@ -202,7 +218,6 @@ describe('RegisterCommand.openView', () => {
 
   it('routes to memory trace path when filename matches _OoO_Memory_Trace.json', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"other":"data"}'] as any);
     vi.mocked(fs.existsSync).mockReturnValue(true);
     const uri = Uri.file('/test/trace_OoO_Memory_Trace.json');
     await instance.openView('computeGraph', uri);
@@ -217,7 +232,6 @@ describe('RegisterCommand.openView', () => {
 
   it('shows error message when memory trace file has no matching com graph', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"other":"data"}'] as any);
     vi.mocked(fs.existsSync).mockReturnValue(false);
     const uri = Uri.file('/test/trace_OoO_Memory_Trace.json');
     await instance.openView('computeGraph', uri);
@@ -226,7 +240,6 @@ describe('RegisterCommand.openView', () => {
 
   it('routes to gmMemoryVisual when filename is memory_usage_visualization.json', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"other":"data"}'] as any);
     const uri = Uri.file('/test/memory_usage_visualization.json');
     await instance.openView('computeGraph', uri);
     expect(mockEditorView.open).toHaveBeenCalledWith(
@@ -238,7 +251,6 @@ describe('RegisterCommand.openView', () => {
 
   it('defaults to gmMemoryVisual when routeName is falsy for memory_usage_visualization.json', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"other":"data"}'] as any);
     const uri = Uri.file('/test/memory_usage_visualization.json');
     await instance.openView('', uri);
     expect(mockEditorView.open).toHaveBeenCalledWith(
@@ -250,7 +262,6 @@ describe('RegisterCommand.openView', () => {
 
   it('shows information message when content does not match any known format', async () => {
     const { instance } = createRegisterCommand();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"unknown":"format"}'] as any);
     const uri = Uri.file('/test/unknown.json');
     await instance.openView('computeGraph', uri);
     expect(window.showInformationMessage).toHaveBeenCalledWith('pypto.cannotRender');
@@ -315,7 +326,8 @@ describe('RegisterCommand.registerPostLayoutData', () => {
 describe('RegisterCommand.registerOpenComGraphForNodeSearch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"entryhash":true}'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('{"entryhash":true}');
+    vi.mocked(isProSwimlaneFile).mockResolvedValue(false);
   });
 
   it('opens computeGraph with search params when uri is provided', async () => {
@@ -520,7 +532,8 @@ describe('RegisterCommand.registerOpenGmMemoryVisualization', () => {
 describe('RegisterCommand.registerOpenRenderGraphForCurrent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"entryhash":true}'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('{"entryhash":true}');
+    vi.mocked(isProSwimlaneFile).mockResolvedValue(false);
   });
 
   it('opens computeGraph when uri is provided', async () => {
@@ -560,7 +573,8 @@ describe('RegisterCommand.registerOpenRenderGraphForCurrent', () => {
 describe('RegisterCommand.registerOpenComGraphByFunchash', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"entryhash":true}'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('{"entryhash":true}');
+    vi.mocked(isProSwimlaneFile).mockResolvedValue(false);
   });
 
   it('opens computeGraph with funcHash and extra params', async () => {
@@ -601,7 +615,8 @@ describe('RegisterCommand.registerOpenComGraphByFunchash', () => {
 describe('RegisterCommand.registerOpenDiffComGraphForCurrent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(readFirstNLines).mockResolvedValue(['{"entryhash":true}'] as any);
+    vi.mocked(readFileHeadText).mockResolvedValue('{"entryhash":true}');
+    vi.mocked(isProSwimlaneFile).mockResolvedValue(false);
   });
 
   it('opens diffGraph when uri is provided', async () => {

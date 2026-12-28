@@ -22,7 +22,7 @@
           <span>{{ process.name }}</span>
         </d-tooltip>
       </div>
-      <div class="label_two" v-if="isExpanded && !isMsProf">
+      <div class="label_two" v-if="isExpanded && !isMsProf && !hideProcessLabelTwo">
         <d-select class="labelSelect" menu-class="globalSelect" v-model="selectedOption" :options="options" :placeholder="$t('clockCycle')" option-disabled-key="disabled" size="sm" @toggle-change="onMenuChange"></d-select>
       </div>
     </div>
@@ -51,7 +51,8 @@ const {
   isDarkTheme,
   childContextMap,
   isE2ESwim,
-  isMsProf
+  isMsProf,
+  hideProcessLabelTwo = false
 } = swimGraphState;
 
 const {

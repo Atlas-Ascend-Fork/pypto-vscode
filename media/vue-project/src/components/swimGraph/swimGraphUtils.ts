@@ -125,11 +125,17 @@ export const setDevicePixelRatio = (ratio: number) => {
   meaureTextSize = 9 * devicePixelRatio;
 };
 
-export const getThreadHeight = (processKey: string, threadKey: any, lane2line: Map<string, number>, layout: any, isCounter: boolean = false): number => {
+export const isThreadVisibleInProcess = (
+  thread: any,
+  expanded: boolean,
+  proFunctionLanesAlwaysVisible: boolean = false,
+): boolean => expanded || (proFunctionLanesAlwaysVisible && thread?.kind === 'function');
+
+export const getThreadHeight = (processKey: string, threadKey: any, lane2line: Map<string, number>, layout: any, isCounter: boolean = false, cache = threadCache): number => {
   const cacheKey = `${processKey}@${threadKey}@${isCounter}`;
   
-  if (threadCache.has(cacheKey)) {
-    return threadCache.get(cacheKey)!.height;
+  if (cache.has(cacheKey)) {
+    return cache.get(cacheKey)!.height;
   }
   
   let height = 0;
@@ -140,10 +146,10 @@ export const getThreadHeight = (processKey: string, threadKey: any, lane2line: M
     height = layout.threadHeight * lineCount;
   }
   
-  if (!threadCache.has(cacheKey)) {
-    threadCache.set(cacheKey, { height, startY: 0 });
+  if (!cache.has(cacheKey)) {
+    cache.set(cacheKey, { height, startY: 0 });
   } else {
-    threadCache.get(cacheKey)!.height = height;
+    cache.get(cacheKey)!.height = height;
   }
   
   return height;
@@ -165,25 +171,25 @@ export const isThreadInViewport = (threadStartY: number, threadHeight: number, v
   return threadStartY + threadHeight > viewportTop && threadStartY < viewportBottom;
 };
 
-export const getThreadStartY = (process: any, processKey: any, threadKey: string, lane2line: Map<string, number>, layout: any): number => {
+export const getThreadStartY = (process: any, processKey: any, threadKey: string, lane2line: Map<string, number>, layout: any, cache = threadCache): number => {
   const cacheKey = `${processKey}@${threadKey}@startY`;
   
-  if (threadCache.has(cacheKey)) {
-    return threadCache.get(cacheKey)!.startY;
+  if (cache.has(cacheKey)) {
+    return cache.get(cacheKey)!.startY;
   }
-  
-  const processInfo = swimDataManager.getProcess(processKey);
   
   let threadY = 0;
-  for (const [_, thread] of processInfo.threads.entries()) {
-    const key = thread.isCounter ? 'threadName' : 'tid';
-    if (thread[key] === threadKey) {
-      break;
+  if (process?.threads) {
+    for (const [_, thread] of process.threads.entries()) {
+      const key = thread.isCounter ? 'threadName' : 'tid';
+      if (thread[key] === threadKey) {
+        break;
+      }
+      threadY += getThreadHeight(processKey, thread[key], lane2line, layout, thread.isCounter, cache);
     }
-    threadY += getThreadHeight(processKey, thread[key], lane2line, layout, thread.isCounter);
   }
   
-  threadCache.set(cacheKey, { height: 0, startY: threadY });
+  cache.set(cacheKey, { height: 0, startY: threadY });
   return threadY;
 };
 
@@ -433,7 +439,12 @@ export const getCanvasCSSHeight = (canvas: any) => {
   return parseFloat(canvas.style.height) || canvas.offsetHeight;
 };
 
-export const updateProcessSize = (process: any, processKey: string, containerRect: any, layout: any, lane2line: any, viewState: any, isMixMode: boolean = false) => {
+export interface ProcessSizeOptions {
+  processExpanded?: Map<string, boolean>;
+  proFunctionLanesAlwaysVisible?: boolean;
+}
+
+export const updateProcessSize = (process: any, processKey: string, containerRect: any, layout: any, lane2line: any, viewState: any, isMixMode: boolean = false, manager = swimDataManager, cache = threadCache, options?: ProcessSizeOptions) => {
   ctxs[processKey] = {
     eventCtx: document.querySelector(`[data-process-key="${processKey}"]`),
     uiCtx: document.querySelector(`[data-ui-process-key="${processKey}"]`),
@@ -449,26 +460,54 @@ export const updateProcessSize = (process: any, processKey: string, containerRec
     mixHoverCtx: document.querySelector(`[data-mix-hover-process-key="${processKey}"]`),
   };
   const processCtxs = ctxs[processKey];
+  const proOptionalCtxKeys = [
+    'backgroundCtx', 'uiCtx', 'dependencyCtx', 'hoverCtx', 'lineCanvasCtx', 'selectionCanvasCtx',
+  ];
+  if (options?.proFunctionLanesAlwaysVisible) {
+    processCtxs.threeColumnCanvasCtx = null;
+    processCtxs.wrapContainerCtx = null;
+    processCtxs.mixDependencyCtx = null;
+    processCtxs.hoverWrapContainerCtx = null;
+    processCtxs.mixHoverCtx = null;
+    for (const key of proOptionalCtxKeys) {
+      const canvas = processCtxs[key];
+      processCtxs[key] = canvas ? canvas.getContext('2d') : null;
+    }
+  }
   const availableWidth = containerRect.width;
   const canvasWidth = availableWidth - layout.processLabelWidth - layout.marginRight;
   
-  let canvasHeight = 0;
-  if (isMixMode && swimDataManager.hasMixConfig()) {
-    canvasHeight = swimDataManager.getTotalLaneHeight();
-  } else {
-    const processInfo = swimDataManager.getProcess(processKey);
-    for (const [threadKey, thread] of processInfo.threads.entries()) {
-      canvasHeight += getThreadHeight(processKey, thread.tid, lane2line, layout, thread.isCounter);
+  const canvasHeight = (() => {
+    if (isMixMode && manager.hasMixConfig()) {
+      return manager.getTotalLaneHeight();
     }
-  }
+    let height = 0;
+    const filterFunctionLanes = !!options?.proFunctionLanesAlwaysVisible;
+    const expanded = options?.processExpanded?.get(processKey) ?? true;
+    for (const [threadKey, thread] of process.threads.entries()) {
+      if (filterFunctionLanes && !isThreadVisibleInProcess(thread, expanded, true)) {
+        continue;
+      }
+      height += getThreadHeight(processKey, thread.tid, lane2line, layout, thread.isCounter, cache);
+    }
+    return height;
+  })();
   
-  for (const key of Object.keys(processCtxs)) {
-    if (processCtxs[key]) {
-      processCtxs[key] = setupHighDPICanvas(processCtxs[key], canvasWidth, canvasHeight);
-    }
-  }
   const currentDevicePixelRatio = getDevicePixelRatio();
+  for (const key of Object.keys(processCtxs)) {
+    const canvas = processCtxs[key];
+    if (!canvas) {
+      continue;
+    }
+    if (options?.proFunctionLanesAlwaysVisible && proOptionalCtxKeys.includes(key)) {
+      continue;
+    }
+    processCtxs[key] = setupHighDPICanvas(canvas, canvasWidth, canvasHeight);
+  }
   viewState.canvasCssWidth = canvasWidth;
+  if (!processCtxs.eventCtx) {
+    return;
+  }
   viewState.canvasWidth = processCtxs.eventCtx.canvas.width;
   
   if (!viewState.clearInfo[processKey]) {
@@ -1591,7 +1630,8 @@ export const collectSubEventDependencyPathNodesWithControl = (
 export const calculateHighlightedPaths = (
   event: any,
   highlightedPaths: Set<string>,
-  connectionLevel: number
+  connectionLevel: number,
+  manager = swimDataManager
 ): void => {
   highlightedPaths.clear();
   
@@ -1607,7 +1647,7 @@ export const calculateHighlightedPaths = (
       }
       
       visited.add(currentId);
-      const currentEvent = swimDataManager.getEventById(currentId);
+      const currentEvent = manager.getEventById(currentId);
       if (currentEvent) {
         highlightedPaths.add(currentEvent.id);
         currentEvent.dependencies?.predecessors?.forEach((predId: string) => {
@@ -1631,7 +1671,7 @@ export const calculateHighlightedPaths = (
       }
       
       visited.add(currentId);
-      const currentEvent = swimDataManager.getEventById(currentId);
+      const currentEvent = manager.getEventById(currentId);
       if (currentEvent) {
         highlightedPaths.add(currentEvent.id);
         currentEvent.dependencies?.successors?.forEach((succId: string) => {
@@ -1840,7 +1880,7 @@ export const renderMixDependenciesAll = (
   }
 };
 
-export const findVisibleEventRange = (thread, viewportStartTime, viewportEndTime) => {
+export const findVisibleEventRange = (thread, viewportStartTime, viewportEndTime, manager = swimDataManager) => {
   const maxRenderDuration = thread._maxRenderDuration;
 
   if (!thread.eventIds || thread.eventIds.length === 0) {
@@ -1852,7 +1892,7 @@ export const findVisibleEventRange = (thread, viewportStartTime, viewportEndTime
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     const eventId = thread.eventIds[mid];
-    const event = swimDataManager.getEventById(eventId);
+    const event = manager.getEventById(eventId);
     if (event.startTime <= viewportEndTime) {
       lo = mid + 1;
     } else {
@@ -1869,7 +1909,7 @@ export const findVisibleEventRange = (thread, viewportStartTime, viewportEndTime
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
       const eventId = thread.eventIds[mid];
-      const event = swimDataManager.getEventById(eventId);
+      const event = manager.getEventById(eventId);
       if (event.endTime >= earliestPossibleStart) {
         hi = mid;
       } else {

@@ -71,6 +71,7 @@ onMounted(async () => {
   <TaskCheckIndex class="parent-container" v-else-if="graphType === 'taskCheck'"></TaskCheckIndex>
   <!-- 运行配置 -->
   <RunConfig v-else-if="graphType === 'editRunConfig'"></RunConfig>
+  <!-- 其余图视图（含 swimGraph / swimGraphPro）统一交给 middleLayer 按 graphType 分发 -->
   <header id="boot-middleLayer" v-else-if="graphType" :class="[outputDirPath && 'com-graph-with-navbar']">
     <MiddleLayer :graphType="graphType"></MiddleLayer>
   </header>

@@ -15,7 +15,7 @@
 import { ExtensionContext, Uri, commands, window } from 'vscode';
 import { t as _ } from 'i18next';
 
-import { readFirstNLines } from '../utils/file-system';
+import { readFileHeadText, isProSwimlaneFile } from '../converter/proSwimlaneReader';
 import { quoteShellArg } from '../utils/shell';
 import { useView } from '../view';
 import * as vscode from 'vscode';
@@ -284,8 +284,11 @@ export class RegisterCommand {
   }
 
   async openView(routeName: string, uri: Uri, funcHash?: string, isSearch?: boolean, nodeMagic?: string, fileType?: string, cmpCsvPath?: string, loopInfo?: string, rootFuncHash?: string, pathFunchash?: string) {
-    const content = ((await readFirstNLines(uri.fsPath, 10)) as string[]).join('');
     const { editorView } = useView();
+    // 识别读取文件头部的有限字节：现有泳道图关键字与计算图的 entryhash 在头部；pro 文件格式化后
+    // 首个 pypto.* 事件可能落在头部窗口之后，由 isProSwimlaneFile 继续检查尾部版本标记。
+    // 识别读取的是有限字节，避免按行读取大文件。
+    const content = (await readFileHeadText(uri.fsPath)).replace(/^\uFEFF/, '').trimStart();
     if (content.includes('entryhash')) {
       const finalQuery = {
         funcHash: funcHash,
@@ -300,6 +303,12 @@ export class RegisterCommand {
       await editorView.open(routeName, vscode.Uri.file(uri.fsPath), {
         query: finalQuery,
         title: getBasenameWithoutExt(uri.fsPath),
+      });
+    } else if (await isProSwimlaneFile(uri.fsPath)) {
+      // T03：识别到 pro 泳道图 → 打开三层泳道图视图
+      await editorView.open('swimGraphPro', vscode.Uri.file(uri.fsPath), {
+        title: getBasenameWithoutExt(uri.fsPath),
+        query: { isProSwim: true },
       });
     } else if (content.includes('traceEvents') || content.includes('tasks') || (content.charAt(0) === '[' && content.includes('pid'))) {
       const isPerfSwim = !content.includes('traceEvents') && !content.includes('pid');

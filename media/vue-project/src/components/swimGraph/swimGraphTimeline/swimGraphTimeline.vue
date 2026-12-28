@@ -13,7 +13,7 @@
  * limitations under the License.
  -->
 <template>
-  <div class="timeline" id="timeline-container"
+  <div class="timeline" :class="{ 'timeline-single-layer': singleLayer }" id="timeline-container" @wheel="handleWheel"
   @mousedown="timelineMouseDown($event)" @mousemove="timelineMouseMove($event)" @mouseup="timelineMouseUp($event)"
   @mouseleave="timelineMouseOut($event)">
     <!-- 一段时间轴区域 -->
@@ -23,7 +23,7 @@
     </div>
     <!-- 二段时间轴区域 -->
     <div class="timeline-area" id="timeline-area" v-if="!loading">
-      <canvas class="timeline-canvas" ref="timelineCanvas" @wheel="handleWheel"></canvas>
+      <canvas class="timeline-canvas" ref="timelineCanvas"></canvas>
       <canvas :style="hoverFlags ? '': 'display:none'" class="hover-flags-canvas" ref="hoverFlagsCanvas"></canvas>
       <canvas :style="hoverFlags ? '': 'display:none'" class="flags-canvas" ref="flagsCanvas" @mouseover="flagMouseOver" @mouseleave="flagMouseOut" @mousemove="flagMouseMove"
       @click="flagMouseClick"></canvas>
@@ -85,6 +85,7 @@ const {
   childContextMap,
   isE2ESwim,
   freezeVisibleRange,
+  timelineContainer,
 } = inject('swimGraphState');
 
 const {
@@ -102,6 +103,10 @@ const props = defineProps({
   hoverFlags: {
     type: Boolean,
     default: () => true,
+  },
+  singleLayer: {
+    type: Boolean,
+    default: false,
   },
 });
 let isTimelineDragging = false;
@@ -217,6 +222,7 @@ const fixedMouseEvent = (e) => {
 };
 
 const timelineMouseDown = (e) => {
+  if (props.singleLayer) return;
   e.preventDefault();
   hoverLineErase();
   if (!fixedtimelineCtx.value || !fixedtimelineCanvas.value) return;
@@ -259,6 +265,7 @@ const timelineMouseDown = (e) => {
 }
 
 const timelineMouseMove = (e) => {
+  if (props.singleLayer) return;
   if (e.target === fixedtimelineCanvas.value || e.target === flagsCanvas.value || e.target === hoverFlagsLineCanvas.value) {
     if (!isTimelineDragging) return;
     isTimelineMove.value = true;
@@ -347,6 +354,7 @@ const timelineMouseMove = (e) => {
 }
 
 const timelineMouseUp = (e) => {
+  if (props.singleLayer) return;
   const rect = fixedtimelineCanvas.value.getBoundingClientRect();
   const mouseX = e.clientX - rect.left;
   if (Math.abs(mouseX - timelineInitX) < 10) {
@@ -505,7 +513,7 @@ const handleWheel = throttle((e) => {
 }, 80);
 const postMessage = (message) => {
   if (window.vscode) {
-    server.showMessage({paramObj: { text: message}});
+    server.showMessage?.({paramObj: { text: message}});
   }
 };
 const checkIfInInterval = (x) => {
@@ -900,11 +908,13 @@ const editFlag = (e) => {
 
 
 const resizeCanvases = () => {
-  const containerRect = document.querySelector('.swimlane-container')?.getBoundingClientRect();
+  const container = timelineContainer?.value ?? document.querySelector('.swimlane-container');
+  const containerRect = container?.getBoundingClientRect();
   if (!containerRect) return;
 
   const availableWidth = containerRect.width;
   const canvasWidth = availableWidth;
+  const timelineHeight = props.singleLayer ? 24 : 40;
 
   // 使用高DPI设置调整时间轴画布大小
   if (fixedtimelineCanvas.value) {
@@ -914,13 +924,13 @@ const resizeCanvases = () => {
     viewState.clearWidth = Math.max(viewState.canvasCssWidth, viewState.canvasWidth);
   }
   if (timelineCanvas.value) {
-    setupHighDPICanvas(timelineCanvas.value, canvasWidth, 40);
+    setupHighDPICanvas(timelineCanvas.value, canvasWidth, timelineHeight);
   }
   if (flagsCanvas.value) {
-    setupHighDPICanvas(flagsCanvas.value, canvasWidth, 40);
+    setupHighDPICanvas(flagsCanvas.value, canvasWidth, timelineHeight);
   }
   if (hoverFlagsCanvas.value) {
-    setupHighDPICanvas(hoverFlagsCanvas.value, canvasWidth, 40);
+    setupHighDPICanvas(hoverFlagsCanvas.value, canvasWidth, timelineHeight);
   }
   if (hoverFlagsLineCanvas.value) {
     setupHighDPICanvas(hoverFlagsLineCanvas.value, canvasWidth, 20);
@@ -1054,6 +1064,21 @@ defineExpose({
 .timeline {
   user-select: none;
   -webkit-user-select: none;
+}
+
+.timeline-single-layer {
+  .fixed-timeline-area {
+    display: none;
+  }
+
+  .timeline-area {
+    top: 0;
+    height: 24px;
+  }
+
+  .timeline-canvas {
+    height: 24px;
+  }
 }
 
 .label-input {

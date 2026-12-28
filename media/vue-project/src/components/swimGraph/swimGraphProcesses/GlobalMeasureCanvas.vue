@@ -40,7 +40,7 @@ import { devicePixelRatio, formatTimeWithUnit, meaureTextSize, getFontStyle, nod
 import { getNoZoomX, getEventColor } from './render/utils';
 import { EventRender } from './render/eventRender';
 import { altClickData, measureState } from './render/meatureRender';
-import { swimDataManager } from '../swimData';
+import { useSwimDataManager } from '../swimGraphInstance';
 
 const { isDarkTheme } = inject('root');
 const props = defineProps({
@@ -51,14 +51,33 @@ const props = defineProps({
   containerHeight: {
     type: Number,
     required: true
+  },
+  scopeRoot: {
+    type: Object,
+    default: null
   }
 });
+const swimDataManager = useSwimDataManager();
 
 const emit = defineEmits(['canvas-ready']);
 
 const globalMeasureCanvas = ref(null);
 let ctx = null;
 const processDomCache = new Map();
+
+const getScopeRoot = () => {
+  const root = props.scopeRoot;
+  return root && root.nodeType === 1 ? root : null;
+};
+
+const getProcessesContainer = () => {
+  const root = getScopeRoot();
+  return root ? root.querySelector('.processes-container') : document.getElementsByClassName('processes-container')[0];
+};
+
+const getScrollContainer = () => {
+  return getScopeRoot() ?? document.querySelector('.scroller-container');
+};
 
 const measureResult = reactive({
   visible: false,
@@ -96,7 +115,8 @@ const getProcessDomElement = (processKey) => {
   if (cached?.isConnected) {
     return cached;
   }
-  const element = document.querySelector(`[data-process-key="${processKey}"]`);
+  const scope = getScopeRoot() ?? document;
+  const element = scope.querySelector(`[data-process-key="${processKey}"]`);
   if (element) {
     processDomCache.set(processKey, element);
   }
@@ -112,8 +132,7 @@ const initCanvas = () => {
   if (!canvas) {
     return;
   }
-  const eles = document.getElementsByClassName('processes-container');
-  const [containerEle] = eles;
+  const containerEle = getProcessesContainer();
   if (!containerEle) {
     return;
   }
@@ -223,7 +242,7 @@ const getMeasureDistance = (diffTime) => {
 };
 
 const drawConnector = (preCoords, lastCoords, largeSpacing) => {
-  const scrollableDiv = document.querySelector('.scroller-container');
+  const scrollableDiv = getScrollContainer();
   const scrollTop = scrollableDiv ? scrollableDiv.scrollTop : 0;
   
   const rect = calculateRect(preCoords, lastCoords, largeSpacing);
@@ -638,6 +657,17 @@ const drawMeasurePreview = (preData, lastData, nodeSpacingX) => {
   drawConnector(preCoords, lastCoords, altClickData.largeSpacing);
 };
 
+const clearPreview = () => {
+  if (measureState.isMeasureFirst || measureState.isMeasureFixed) {
+    return;
+  }
+  clearCanvas();
+  altClickData.preData = null;
+  altClickData.lastData = null;
+  altClickData.largeSpacing = false;
+  measureState.isMeasureChange = false;
+};
+
 const clearMeasure = () => {
   clearCanvas();
   altClickData.preData = null;
@@ -647,6 +677,11 @@ const clearMeasure = () => {
   measureState.isMeasureFixed = false;
   measureState.isMeasureChange = false;
 };
+
+watch(() => props.scopeRoot, () => {
+  clearDomCache();
+  nextTick(() => initCanvas());
+});
 
 watch([() => props.containerWidth, () => props.containerHeight], () => {
   clearDomCache();
@@ -682,6 +717,7 @@ defineExpose({
   measureDistanceHover,
   drawMeasurePreview,
   clearMeasure,
+  clearPreview,
   clearCanvas,
   getEventCoordinates,
   drawRoundedRect,

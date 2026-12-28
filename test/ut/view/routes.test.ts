@@ -22,6 +22,7 @@ vi.mock(import('../../../src/view/servers/controlFlow-server'), () => ({ Control
 vi.mock(import('../../../src/view/servers/com-graph-server'), () => ({ ComputeGraphServer: class {} }));
 vi.mock(import('../../../src/view/servers/three-column-server'), () => ({ ThreeColumnServer: class {} }));
 vi.mock(import('../../../src/view/servers/swim-graph-server'), () => ({ SwimGraphServer: class {} }));
+vi.mock(import('../../../src/view/servers/swim-graph-pro-server'), () => ({ SwimGraphProServer: class {} }));
 vi.mock(import('../../../src/view/servers/gm-memory-visual-server'), () => ({ GmMemoryVisualServer: class {} }));
 vi.mock(import('../../../src/view/servers/run-config-view-server'), () => ({ RunConfigViewServer: class {} }));
 vi.mock(import('../../../src/view/servers/welcom-server'), () => ({ WelcomeViewServer: class {} }));
@@ -33,16 +34,16 @@ vi.mock(import('../../../src/view/servers/waveform-server'), () => ({ WaveformSe
 import { routes } from '../../../src/view/routes';
 
 describe('routes', () => {
-  it('contains all 12 view types', () => {
+  it('contains all 13 view types', () => {
     const expectedKeys = [
       'controlFlow', 'computeGraph', 'diffGraph', 'threeColumnGraph',
-      'swimGraph', 'gmMemoryVisual', 'editRunConfig', 'welcome',
+      'swimGraph', 'swimGraphPro', 'gmMemoryVisual', 'editRunConfig', 'welcome',
       'memoryTrace', 'opCheck', 'taskCheck', 'waveform',
     ];
     for (const key of expectedKeys) {
       expect(routes).toHaveProperty(key);
     }
-    expect(Object.keys(routes)).toHaveLength(12);
+    expect(Object.keys(routes)).toHaveLength(13);
   });
 
   it('each entry has title and viewServer', () => {
@@ -68,6 +69,11 @@ describe('routes', () => {
 
   it('swimGraph has string title', () => {
     expect(routes.swimGraph.title).toBe('Swim Graph');
+  });
+
+  it('swimGraphPro has function title', () => {
+    expect(typeof routes.swimGraphPro.title).toBe('function');
+    expect((routes.swimGraphPro.title as Function)()).toBe('PyPTOToolkit.workspace.swimGraphProName');
   });
 
   it('gmMemoryVisual has string title', () => {

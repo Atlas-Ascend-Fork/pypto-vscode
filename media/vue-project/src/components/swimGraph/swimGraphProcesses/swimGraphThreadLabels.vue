@@ -13,7 +13,7 @@
  * limitations under the License.
  -->
 <template>
-  <div class="thread-labels" :style="{ width: layout.processLabelWidth + 'px' }">
+  <div class="thread-labels" :class="{ 'pro-function-labels': isProFunctionLanes }" :style="{ width: layout.processLabelWidth + 'px' }">
 <template v-if="isMixMode && swimLaneOrder.length > 0">
       <div 
         v-for="(lane, index) in swimLaneOrder" 
@@ -130,13 +130,17 @@
           <!-- Column 3+4: Thread content -->
           <div class="threads-content-column">
             <div 
-              v-for="(threadEntry, index) in process.threads"
+              v-for="(threadEntry, index) in visibleThreads"
               :key="threadEntry[0]"
               class="thread-row"
               :style="{ height: getThreadHeight(processKey, threadEntry[1].tid, lane2line, layout, threadEntry[1].isCounter) + 'px' }"
+              :data-thread-kind="threadEntry[1].kind"
+              :data-thread-name="threadEntry[1].threadName"
               :class="{
                 'active': `${props.processKey}-${index}` === curThread,
-                'activeS': activeThreadId === `${props.processKey}-${threadEntry[1].tid}`
+                'activeS': activeThreadId === `${props.processKey}-${threadEntry[1].tid}`,
+                'pro-function-thread': isProFunctionLanes && threadEntry[1].kind === 'function',
+                'pro-current-subcore-channel': isCurrentSubcoreChannel(threadEntry[1])
               }"
               @mouseover="handleLabelHover(index); hoveredGroupParentTid = threadEntry[1].parentTid"
               @mouseleave="handleLabelLeave(index); hoveredGroupParentTid = null"
@@ -182,12 +186,16 @@
       <!-- Single-column layout for normal threads -->
       <template v-else>
         <div 
-          v-for="(threadEntry, index) in process.threads"
+          v-for="(threadEntry, index) in visibleThreads"
           :key="threadEntry[0]"
           class="thread-labels-loop"
+          :data-thread-kind="threadEntry[1].kind"
+          :data-thread-name="threadEntry[1].threadName"
           :class="{
             'active': `${props.processKey}-${index}` === curThread,
-            'activeS': activeThreadId === `${props.processKey}-${threadEntry[1].tid}`
+            'activeS': activeThreadId === `${props.processKey}-${threadEntry[1].tid}`,
+            'pro-function-thread': isProFunctionLanes && threadEntry[1].kind === 'function',
+            'pro-current-subcore-channel': isCurrentSubcoreChannel(threadEntry[1])
           }"
           @mouseover="handleLabelHover(index)"
           @mouseleave="handleLabelLeave(index)"
@@ -245,10 +253,14 @@
 <script setup>
 import { computed, inject, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { getThreadHeight, getDisplayThreadName } from '../swimGraphUtils';
-import { swimDataManager } from '../swimData';
+import { getThreadHeight as getThreadHeightBase, getDisplayThreadName } from '../swimGraphUtils';
+import { useSwimDataManager, useSwimThreadCache } from '../swimGraphInstance';
 
 const { t: $t } = useI18n();
+
+const swimDataManager = useSwimDataManager();
+const threadCache = useSwimThreadCache();
+const getThreadHeight = (...args) => getThreadHeightBase(...args, threadCache);
 const { isDarkTheme } = inject('root');
 
 // 注入父组件提供的状态
@@ -258,6 +270,9 @@ const {
   isThreeColumn,
   viewState,
   isMixMode,
+  processExpanded,
+  proFunctionLanesAlwaysVisible,
+  proSelection,
 } = inject('swimGraphState');
 const {
   postMessageInfo,
@@ -310,6 +325,23 @@ const props = defineProps({
   }
 });
 
+const isProFunctionLanes = computed(() => !!proFunctionLanesAlwaysVisible?.value);
+
+const isCurrentSubcoreChannel = (thread) => {
+  if (!thread || thread.kind === 'function' || !proSelection?.active) {
+    return false;
+  }
+  return proSelection.channelSubcoreIndex === props.process.subcoreIndex;
+};
+
+const visibleThreads = computed(() => {
+  const entries = Array.from(props.process.threads.entries());
+  if (!proFunctionLanesAlwaysVisible?.value || processExpanded.get(props.processKey)) {
+    return entries;
+  }
+  return entries.filter(([, thread]) => thread.kind === 'function');
+});
+
 const averageValue = ref(0);
 const hoveredThreadIndex = ref(-1);
 const isHoveringPinIcon = ref(false);
@@ -340,7 +372,7 @@ const isPrefProcess = computed(() => {
 
 const threadGroups = computed(() => {
   let hasSplitThreads = false;
-  for (const thread of props.process.threads.values()) {
+  for (const [, thread] of visibleThreads.value) {
     if (thread.parentTid !== undefined) {
       hasSplitThreads = true;
       break;
@@ -353,7 +385,7 @@ const threadGroups = computed(() => {
   
   const groups = new Map();
   
-  for (const [tid, thread] of props.process.threads) {
+  for (const [tid, thread] of visibleThreads.value) {
     if (thread.parentTid !== undefined) {
       if (!groups.has(thread.parentTid)) {
         groups.set(thread.parentTid, {
@@ -382,7 +414,7 @@ const threadGroups = computed(() => {
 });
 
 const hasSplitThreads = computed(() => {
-  for (const thread of props.process.threads.values()) {
+  for (const [, thread] of visibleThreads.value) {
     if (thread.parentTid !== undefined) {
       return true;
     }
@@ -831,6 +863,33 @@ const activeThreadId = computed(() => {
 
 <style scoped lang="scss">
 @import url("../css/swimGraph/Processes/labels.css");
+
+.thread-labels.pro-function-labels {
+  background-color: var(--devui-global-bg);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--pro-function-lane-height, 0px),
+    var(--devui-swim-global-bg) var(--pro-function-lane-height, 0px),
+    var(--devui-swim-global-bg) 100%
+  );
+}
+
+.thread-labels-loop.pro-function-thread,
+.thread-row.pro-function-thread {
+  background-color: var(--devui-input-hover-bg);
+}
+
+.thread-labels-loop.pro-function-thread::after {
+  display: none;
+}
+
+.thread-row.pro-function-thread {
+  border-bottom-color: transparent;
+}
+.pro-current-subcore-channel {
+  background-color: rgba(49, 122, 247, 0.14);
+}
 .thread-label-item {
   padding-left: 36px;
   align-items: center;
@@ -1004,5 +1063,10 @@ const activeThreadId = computed(() => {
   flex: 1;
   position: relative;
   min-width: 60px;
+}
+
+.thread-row.pro-current-subcore-channel,
+.thread-labels-loop.pro-current-subcore-channel {
+  background-color: rgba(49, 122, 247, 0.14);
 }
 </style>

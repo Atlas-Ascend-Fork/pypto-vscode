@@ -16,6 +16,7 @@ import { ref } from 'vue';
 export interface ThreadInfo {
   tid: string;
   threadName: string;
+  kind?: 'function' | 'pipeline' | 'instruction';
   eventIds: string[];
   isCounter?: boolean;
   isFakeCore?: boolean;
@@ -43,6 +44,7 @@ export interface ProcessInfo {
   pid: string;
   name: string;
   type: string;
+  subcoreIndex?: number;
   threads: Map<string, ThreadInfo>;
   isRendered: Boolean;
 }
@@ -156,6 +158,11 @@ class SwimDataManager {
     }
     return SwimDataManager.instance;
   }
+
+  /** 创建一个独立实例，供多图/多视图隔离数据使用；未显式创建实例的调用方仍使用单例。 */
+  public static createInstance(): SwimDataManager {
+    return new SwimDataManager();
+  }
   
   /**
    * 从原始data初始化
@@ -214,6 +221,7 @@ class SwimDataManager {
         pid: process.pid || processKey,
         name: process.processName || '',
         type: isPerfSwim ? 'PerfSwim' : (process.type || 'kernel'),
+        subcoreIndex: process.subcoreIndex,
         threads: threadInfoMap,
         isRendered: process.isRendered,
       };
@@ -259,6 +267,7 @@ class SwimDataManager {
       const threadInfo: ThreadInfo = {
         tid: thread.tid || threadKey,
         threadName: thread.threadName || '',
+        kind: thread.kind,
         eventIds,
         isCounter: thread.isCounter,
         isFakeCore: thread.threadName?.includes('Fake Core'),

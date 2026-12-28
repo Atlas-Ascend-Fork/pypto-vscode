@@ -27,16 +27,20 @@ export const Pan = {
   Right: 1,
 };
 
-export const keyboardState = reactive({
-  zooming: Zoom.None,
-  panning: Pan.None,
-  keyInterval: null as ReturnType<typeof setInterval> | null,
-  keyTimeOut: null as ReturnType<typeof setTimeout> | null,
-  scaleStep: 0.1,
-  moveStep: 30,
-  activeHandleKeyDown: null as ((e: KeyboardEvent) => void) | null,
-  zoomAnimation: null as Animation | null,
-  panAnimation: null as Animation | null,
-});
+export function createKeyboardState() {
+  return reactive({
+    zooming: Zoom.None,
+    panning: Pan.None,
+    keyInterval: null as ReturnType<typeof setInterval> | null,
+    keyTimeOut: null as ReturnType<typeof setTimeout> | null,
+    scaleStep: 0.1,
+    moveStep: 30,
+    activeHandleKeyDown: null as ((e: KeyboardEvent) => void) | null,
+    zoomAnimation: null as Animation | null,
+    panAnimation: null as Animation | null,
+  });
+}
+
+export const keyboardState = createKeyboardState();
 
 export const isKeyPressed = ref(false);

@@ -12,8 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { swimDataManager } from '../../swimData';
-import { devicePixelRatio } from '../../swimGraphUtils';
+import SwimDataManager, { swimDataManager } from '../../swimData';
+import { devicePixelRatio, setupHighDPICanvas, getDevicePixelRatio } from '../../swimGraphUtils';
 import { getEventColorByMode } from '../processInfo';
 
 export interface Dependencies {
@@ -35,6 +35,12 @@ export interface Dependencies {
   isMsProf: any;
   isDeviceView?: any;
   isThreeColumn?: any;
+  manager?: SwimDataManager;
+  proSelection?: {
+    active: boolean;
+    selectedIds: Set<string>;
+    relatedIds: Set<string>;
+  } | null;
 }
 
 export function isAicpuHatchEvent(processType: string, event: any, isDeviceView: any): boolean {
@@ -151,7 +157,8 @@ export function getNoZoomX(x: number, viewState: any) {
 
 export function getKernalEventColor(event: any, deps: Dependencies, processKey: string, highlight = false, stroke = true) {
   const { colorCfg, isDarkTheme, userConfig, isThreeColumn } = deps;
-  const process = swimDataManager.getProcess(processKey);
+  const manager = deps.manager ?? swimDataManager;
+  const process = manager.getProcess(processKey);
   const processType = process?.type || process?.args?.type || 'kernel';
   // 面板选择的 kernelColorRending 作为主着色模式；label 作为回退
   const renderMode = isMsProf?.value ? 'name' : (userConfig?.value.kernelColorRending || 'subGraph');
@@ -173,6 +180,7 @@ export function getKernalEventColor(event: any, deps: Dependencies, processKey: 
 
 function ensureEventColor(event: any, deps: Dependencies, processType: string): void {
   const { userConfig, isMsProf, isThreeColumn  } = deps;
+  const manager = deps.manager ?? swimDataManager;
   if (!event.color?.dark || event.parentEventId) {
     const effectiveProcessType = event.originalThreadName ? 'aicpu' : processType;
     const selectedMode = isMsProf.value ? 'name' : (userConfig?.value.kernelColorRending || 'subGraph');
@@ -181,12 +189,21 @@ function ensureEventColor(event: any, deps: Dependencies, processType: string): 
     const fallback = (!renderMode || renderMode === 'label') ? 'subGraph' : 'label';
     const color = getEventColorByMode(event, renderMode, effectiveProcessType, userConfig?.value.hashOrderRending, fallback);
     event.color = color;
-    swimDataManager.updateEvent(event.id, { color });
+    manager.updateEvent(event.id, { color });
   }
 }
 
+// pro 选中联动中，只有被点击的主节点（source controller 的 selectedEvent）绘制选中边框；
+// 关联节点和另一视图的对应节点只保留填充高亮。
+function isProPrimarySelection(event: any, deps: Dependencies): boolean {
+  return !!deps.proSelection?.active && deps.selectedEvent?.value?.id === event.id;
+}
+
 function computeKeepColor(event: any, deps: Dependencies): boolean {
-  const { selectedEvent, highlightedPaths, mixRelatedPaths, searchedEvent } = deps;
+  const { selectedEvent, highlightedPaths, mixRelatedPaths, searchedEvent, proSelection } = deps;
+  if (proSelection?.active) {
+    return proSelection.selectedIds.has(event.id) || proSelection.relatedIds.has(event.id);
+  }
   const isSelectedValue = selectedEvent.value && selectedEvent.value.id === event.id;
   const isSearchedEvent = searchedEvent.value && searchedEvent.value.id === event.id;
   if (isSelectedValue || isSearchedEvent) {
@@ -209,26 +226,38 @@ function computeKeepColor(event: any, deps: Dependencies): boolean {
 
 export function getEventColor(event: any, deps: Dependencies, processKey: string, highlight = false, stroke = true) {
   const { colorCfg, isDarkTheme } = deps;
-  const process = swimDataManager.getProcess(processKey);
+  const manager = deps.manager ?? swimDataManager;
+  const process = manager.getProcess(processKey);
   const processType = process?.type || process?.args?.type || 'kernel';
   ensureEventColor(event, deps, processType);
   const eventColor = isDarkTheme.value ? event.color.dark : event.color.light;
   let fillColor = eventColor ? eventColor.base : '';
   let fontColor = colorCfg.eventFont;
   let strokeColor = '';
+  let stripState: 'base' | 'light' | 'dim' = 'base';
 
   if (!computeKeepColor(event, deps)) {
     fillColor = colorCfg.eventRectNoColor;
     fontColor = colorCfg.eventFontNoColor;
+    stripState = 'dim';
+  }
+
+  const primarySelection = isProPrimarySelection(event, deps);
+  if (deps.proSelection?.active && deps.proSelection.selectedIds.has(event.id)) {
+    fillColor = eventColor.light;
+    fontColor = colorCfg.eventFontHighLight;
+    stripState = 'light';
+    if (stroke && primarySelection) strokeColor = colorCfg.eventHighLightStroke;
   }
 
   if (highlight) {
     fillColor = eventColor.light;
     fontColor = colorCfg.eventFontHighLight;
-    if (stroke) strokeColor = colorCfg.eventHighLightStroke;
+    stripState = 'light';
+    if (stroke && (!deps.proSelection?.active || primarySelection)) strokeColor = colorCfg.eventHighLightStroke;
   }
 
-  return { fillColor, fontColor, strokeColor };
+  return { fillColor, fontColor, strokeColor, stripState };
 }
 
 export function renderInfo2pixelData(renderInfo: any, viewState: any) {
@@ -348,6 +377,19 @@ export function getCanvasRefs(processKey: string) {
 }
 
 export function getUIContext(processKey: string)  {
-  const uiCanvasRef = document.querySelector(`[data-ui-process-key="${processKey}"]`);
+  const uiCanvasRef = document.querySelector(`[data-ui-process-key="${processKey}"]`) as HTMLCanvasElement | null;
+  const eventCanvasRef = getActiveEventCanvas(processKey) as HTMLCanvasElement | null;
+  const width = eventCanvasRef ? (parseFloat(eventCanvasRef.style.width) || eventCanvasRef.clientWidth) : 0;
+  const height = eventCanvasRef ? (parseFloat(eventCanvasRef.style.height) || eventCanvasRef.clientHeight) : 0;
+  if (!uiCanvasRef) {
+    return null;
+  }
+  if (width && height) {
+    const dpr = getDevicePixelRatio();
+    if (uiCanvasRef.width !== width * dpr || uiCanvasRef.height !== height * dpr) {
+      setupHighDPICanvas(uiCanvasRef, width, height);
+    }
+  }
+  uiCanvasRef.style.display = 'block';
   return uiCanvasRef.getContext('2d');
 }

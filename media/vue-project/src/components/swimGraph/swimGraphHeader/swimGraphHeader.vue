@@ -18,7 +18,7 @@
     <div class="left-container" :class="{ 'left-container-search': isSearchActive}" v-if="threeColumnHeaderVisible">
       <div class="search-container-res" v-if="threeColumnSearchVisible">
         <div class="search-container">
-          <d-tooltip :content="getTooltipContent()" position="right" v-if="isLockStatus || isPathLockStatus">
+          <d-tooltip :content="getTooltipContent()" position="right" v-if="!simpleSearch && (isLockStatus || isPathLockStatus)">
             <d-search class="swim-search" :disabled="isLockStatus || isPathLockStatus"  v-model="searchQuery" icon-position="left" :placeholder="searchPlaceholder"
               :show-glow-style="false" size="sm" is-keyup-search :delay="200" @search="onSearch" />
           </d-tooltip>
@@ -31,13 +31,13 @@
             :extend-config="{show:true, clear: {show : isSearchActive}, save: { show: false }, more: {show : false} }"
             :placeholder="searchPlaceholder"
             :text-config="textConfig"
-            :show-search-category="searchConfig"
+            :show-search-category="simpleSearch ? simpleSearchConfig : searchConfig"
             :collapseTags="true"
             :appendToBody="false"
             :menuBtnConfig="{ confirmText: $t('yes'), cancelText: $t('no')}"
-            @search="onSearch"
-            @selectedTagsChange="onSelectChange"
-            @searchKeyChange="onSearchKeyChange"
+            @search="onCategorySearch"
+            @selectedTagsChange="onCategorySelectedTagsChange"
+            @searchKeyChange="onCategorySearchKeyChange"
             @clearAll="onClearAll">
             <template #RootTag="scope">
               <span>{{ scope.tag.label }}: </span>
@@ -70,23 +70,23 @@
         </div>
         <d-icon name="icon-enlarge" id="swim-header-increase" size="16px" @click="increase()"></d-icon>
       </div>
-      <d-tooltip position="bottom" :content="$t('ShortcutKeyDescription')">
-        <d-button class="shortcut-keys-button" @click="ShortcutKeyShow()" style="height: 28px; width: 28px; padding: 0 4px;">
+      <d-tooltip position="bottom" :content="shortcutTooltip">
+        <d-button class="shortcut-keys-button" :disabled="disableUnsupportedActions" @click="ShortcutKeyShow()" style="height: 28px; width: 28px; padding: 0 4px;">
           <KeyboradIcon :active="isShortcutKeyShow"/>
         </d-button>
       </d-tooltip>
-      <d-tooltip :content="$t('exportImageGraph')" position="bottom" v-if="!isThreeColumn">
-        <d-button class="icon-container" :disabled="isExporting" @click="exportSwimGraph" style="height: 28px; width: 28px; padding:4px">
+      <d-tooltip :content="exportTooltip" position="bottom" v-if="!isThreeColumn">
+        <d-button class="icon-container" :disabled="isExporting || disableUnsupportedActions" @click="exportSwimGraph" style="height: 28px; width: 28px; padding:4px">
           <d-icon name="icon-download" size="15px" color="var(--devui-overlay-icon)"></d-icon>
         </d-button>
       </d-tooltip>
-      <d-tooltip :content="$t('configButtonTip')" :mouse-enter-delay="100" overlay-class="corner-tips">
-        <d-button class="cfg-button" @click="showSwimCfg()" style="height: 28px; width: 28px; padding: 0 4px;">
+      <d-tooltip :content="configTooltip" :mouse-enter-delay="100" overlay-class="corner-tips">
+        <d-button class="cfg-button" :disabled="disableUnsupportedActions" @click="showSwimCfg()" style="height: 28px; width: 28px; padding: 0 4px;">
           <LayerControlIcon :active="isCfgEditing"/>
         </d-button>
       </d-tooltip>
-      <d-tooltip :content="isThreeColumn ? $t('threeColumnMeasureUnsupportedInfo') : $t('Measure')">
-        <d-button id="measure-button" :disabled="isThreeColumn" @click="measureModel()" :class="{'dark-model': isMeasureModel}" style="height: 28px; width: 28px; padding: 0 4px;">
+      <d-tooltip :content="measureTooltip">
+        <d-button id="measure-button" :disabled="isThreeColumn || disableUnsupportedActions" @click="measureModel()" :class="{'dark-model': isMeasureModel}" style="height: 28px; width: 28px; padding: 0 4px;">
           <MeasureIcon :active="isMeasureModel"/>
         </d-button>
       </d-tooltip>
@@ -123,6 +123,20 @@ const swimGraphBarChartComponent = ref(null);
 
 const { t: $t } = useI18n();
 const { server } = useViewServer();
+const headerHost = inject('swimGraphHeaderHost', null);
+const searchHost = headerHost?.search ?? null;
+const simpleSearch = computed(() => headerHost?.simpleSearch === true);
+const disableUnsupportedActions = computed(() => headerHost?.disableUnsupportedActions === true);
+const unsupportedActionTip = computed(() => headerHost?.unsupportedActionTip ?? '');
+const shortcutTooltip = computed(() => disableUnsupportedActions.value ? unsupportedActionTip.value : $t('ShortcutKeyDescription'));
+const exportTooltip = computed(() => disableUnsupportedActions.value ? unsupportedActionTip.value : $t('exportImageGraph'));
+const configTooltip = computed(() => disableUnsupportedActions.value ? unsupportedActionTip.value : $t('configButtonTip'));
+const measureTooltip = computed(() => {
+  if (disableUnsupportedActions.value) {
+    return unsupportedActionTip.value;
+  }
+  return isThreeColumn ? $t('threeColumnMeasureUnsupportedInfo') : $t('Measure');
+});
 // 注入父组件提供的状态和方法
 const {
   tsScale,
@@ -214,7 +228,14 @@ const timeOptions1111 = reactive(timeOptionsList);
 let dataUrl = ref('');
 const catSelectedTags = ref([]);
 const categorySearchKey = ref('');
-let category = [
+let simpleSearchTimer = null;
+const clearSimpleSearchTimer = () => {
+  if (simpleSearchTimer !== null) {
+    clearTimeout(simpleSearchTimer);
+    simpleSearchTimer = null;
+  }
+};
+let category = headerHost?.searchCategories ?? [
     {
       label: 'Root Func. Hash',
       field: 'Root',
@@ -244,12 +265,17 @@ const searchConfig = {
   fieldDescription: (label) => $t('swimGraphfieldDesc', { label }),
   categoryDescription: $t('swimGraphcategoryDesc')
 };
+const simpleSearchConfig = {
+  keyword: true,
+  field: false,
+  category: false
+};
 const textConfig = {
   noCategoriesAvailable: $t('noSearchCondition'),
   tagMenuEmpty: $t('noSearchMeasureDetaildata'),
   keywordName: $t('comGraph.keyword')
 };
-const searchResultCount = ref(0);
+const searchResultCount = inject('swimGraphSearchResultCount', null) ?? ref(0);
 
 const reportVisible = ref(false);
 const isExporting = ref(false);
@@ -258,6 +284,12 @@ const threeColumnSearchVisible = ref(true);
 const zoomControl = ref('');
 
 const clearSearch = async () => {
+  if (simpleSearch.value) {
+    searchedKey.value = '';
+    searchQuery.value = '';
+    resetsearchState();
+    return;
+  }
   categorySearchKey.value = '';
   await nextTick();
   catSelectedTags.value = [];
@@ -269,6 +301,9 @@ const clearSearch = async () => {
 };
 
 const showSwimCfg = () => {
+  if (disableUnsupportedActions.value) {
+    return;
+  }
   isCfgEditing.value = !isCfgEditing.value;
   isShortcutKeyShow.value = false;
 };
@@ -278,6 +313,10 @@ const closeDrawer = () => {
 };
 
 const showPerformance = () => {
+  if (headerHost?.openTrace) {
+    headerHost.openTrace();
+    return;
+  }
   performanceVisible.value = !performanceVisible.value;
   nextTick(()=> {
     if (performanceVisible.value) {
@@ -289,6 +328,9 @@ const showPerformance = () => {
 };
 
 const exportSwimGraph = () => {
+  if (disableUnsupportedActions.value) {
+    return;
+  }
   if (!timelineComponent?.value) {
     return;
   }
@@ -938,6 +980,68 @@ const mte3RatePercentage = ref(0);
 provide('swimGraphPmuBarChartInfo', {pmuRowCoordList, pmuColCoordList, pmuRowCoordLoc, pmuBarColorList, pmuChartDataLeft, pmuChartDataRight, reportTitle, pmuBackLineLoc, isDarkTheme});
 
 
+const runSimpleKeywordSearch = (value) => {
+  const searchKey = typeof value === 'string' ? value.trim() : '';
+  if (!searchKey) {
+    searchedKey.value = '';
+    searchQuery.value = '';
+    resetsearchState();
+    return;
+  }
+  searchedKey.value = searchKey;
+  fuzzSearch(searchKey);
+};
+
+const onSimpleSearchKeyChange = (value) => {
+  clearSimpleSearchTimer();
+  const searchKey = typeof value === 'string' ? value.trim() : '';
+  if (!searchKey) {
+    searchedKey.value = '';
+    searchQuery.value = '';
+    resetsearchState();
+    return;
+  }
+  searchedKey.value = searchKey;
+  simpleSearchTimer = setTimeout(() => {
+    simpleSearchTimer = null;
+    fuzzSearch(searchKey);
+  }, 200);
+};
+
+const onSimpleCategorySearch = (e) => {
+  clearSimpleSearchTimer();
+  const searchKey = typeof e?.searchKey === 'string' ? e.searchKey : '';
+  categorySearchKey.value = searchKey;
+  catSelectedTags.value = Array.isArray(e?.selectedTags) ? e.selectedTags : [];
+  runSimpleKeywordSearch(searchKey);
+};
+
+const onSimpleSelectedTagsChange = () => {};
+
+const onCategorySearch = (e) => {
+  if (simpleSearch.value) {
+    onSimpleCategorySearch(e);
+  } else {
+    onSearch(e);
+  }
+};
+
+const onCategorySelectedTagsChange = (e) => {
+  if (simpleSearch.value) {
+    onSimpleSelectedTagsChange(e);
+  } else {
+    onSelectChange(e);
+  }
+};
+
+const onCategorySearchKeyChange = (value) => {
+  if (simpleSearch.value) {
+    onSimpleSearchKeyChange(value);
+  } else {
+    onSearchKeyChange(value);
+  }
+};
+
 const onSearch = (e) => {
   if (currentResultIndex.value >= 1 && e.searchKey === searchedKey.value) {
     return;
@@ -1096,6 +1200,9 @@ const removeDuplicateEvents = (results) => {
 };
 
 const performSearch = (filterFn) => {
+  if (searchHost) {
+    return;
+  }
   searchResult.value = [];
   searchResultCount.value = 0;
   currentResultIndex.value = 0;
@@ -1197,6 +1304,10 @@ const fuzzSearch = (e) => {
       return;
     }
   }
+  if (searchHost) {
+    searchHost.search(searchKey, isCaseSensitive.value);
+    return;
+  }
   const searchKeyL = isCaseSensitive.value ? searchKey : searchKey.toLowerCase();
   
   performSearch((event) => {
@@ -1206,6 +1317,10 @@ const fuzzSearch = (e) => {
 };
 
 const clearSearchData = () => {
+  if (searchHost) {
+    searchHost.reset();
+    return;
+  }
   highlightedPaths.clear();
   for (const [processkey, process] of swimDataManager.getAllProcesses().entries()) {
     if (!processExpanded.get(processkey)) {
@@ -1221,11 +1336,21 @@ const clearSearchData = () => {
 const toggleCaseSensitivity = () => {
   isCaseSensitive.value = !isCaseSensitive.value;
   currentResultIndex.value = 0;
+  if (searchHost) {
+    if (searchedKey.value) {
+      searchHost.search(searchedKey.value, isCaseSensitive.value);
+    }
+    return;
+  }
   const icon = searchEl.value.$el.querySelector('.dp-category-search-icon');
   icon?.click();
 };
 // 导航搜索结果
 const navigateResults = async (direction) => {
+  if (searchHost) {
+    searchHost.navigate(direction);
+    return;
+  }
   if (searchResultCount.value === 0) { return };
   if (direction === 'prev') {
     currentResultIndex.value = currentResultIndex.value > 1 ? currentResultIndex.value - 1 : searchResultCount.value;
@@ -1406,6 +1531,9 @@ const scrollToEventByDom = (event) => {
 };
 
 const ShortcutKeyShow = () => {
+  if (disableUnsupportedActions.value) {
+    return;
+  }
   isShortcutKeyShow.value = !isShortcutKeyShow.value;
   isCfgEditing.value = false;
 };
@@ -1418,6 +1546,9 @@ const clearHeadState = () => {
 };
 
 const measureModel = () => {
+  if (disableUnsupportedActions.value) {
+    return;
+  }
   isMeasureModel.value = !isMeasureModel.value;
   if (mPath.value.includes('measure.svg')) {
     mPath.value = `${window.staticPath}/static-assets/measure-active.svg`;
@@ -1462,6 +1593,21 @@ const handleClickOutsize = (event) => {
 };
 
 const resetsearchState = (needSelectEvent=true) => {
+  if (searchHost) {
+    searchHost.reset();
+    searchResultCount.value = 0;
+    currentResultIndex.value = 0;
+    isSearchActive.value = false;
+    detailsPanelExpanded.value = false;
+    searchedEvent.value = null;
+    if (simpleSearch.value) {
+      clearSimpleSearchTimer();
+      searchedKey.value = '';
+      categorySearchKey.value = '';
+      catSelectedTags.value = [];
+    }
+    return;
+  }
   searchResultCount.value = 0;
   currentResultIndex.value = 0;
   isSearchActive.value = false;
@@ -1471,6 +1617,19 @@ const resetsearchState = (needSelectEvent=true) => {
     clearSearchData();
   }
 };
+
+watch(searchQuery, (value) => {
+  if (!simpleSearch.value) {
+    return;
+  }
+  if (value && value.trim()) {
+    return;
+  }
+  if (searchedKey.value || isSearchActive.value) {
+    searchedKey.value = '';
+    resetsearchState();
+  }
+});
 
 const getTooltipContent = () => {
   if (isLockStatus.value) {
@@ -1531,7 +1690,7 @@ watch(searchEl, () => {
     inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        if (isSearchActive.value) {
+        if (!simpleSearch.value && isSearchActive.value) {
           navigateResults('next');
         }
       } else if (e.key === 'Escape') {

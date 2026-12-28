@@ -22,6 +22,7 @@ import { EditorViewRaw } from '../core/editorView';
 import { ComputeGraphServer } from './servers/com-graph-server';
 import { ThreeColumnServer } from './servers/three-column-server';
 import { SwimGraphServer } from './servers/swim-graph-server';
+import { SwimGraphProServer } from './servers/swim-graph-pro-server';
 import { RunConfigViewServer } from './servers/run-config-view-server';
 import { WelcomeViewServer } from './servers/welcom-server';
 import { ControlFlowViewServer } from './servers/controlFlow-server';
@@ -55,6 +56,11 @@ export const routes: EditorViewRoutes = {
   swimGraph: {
     title: 'Swim Graph',
     viewServer: SwimGraphServer,
+  },
+  // pypto-pro 三层泳道图（函数/流水/指令），与 swimGraph 并存，识别到 pro 格式时由 openView 路由到此
+  swimGraphPro: {
+    title: () => t('PyPTOToolkit.workspace.swimGraphProName'),
+    viewServer: SwimGraphProServer,
   },
   // gm内存可视化
   gmMemoryVisual: {

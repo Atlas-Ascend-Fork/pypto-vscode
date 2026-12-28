@@ -45,7 +45,7 @@ import {
   ISwimApis,
   ISwimRefs,
 } from './view-server-interface';
-import { readFirstNLines } from '../../utils/file-system';
+import { readFileHeadText, isProSwimlaneFile } from '../../converter/proSwimlaneReader';
 import { detectColumnMode, readRecordCceDir } from '../../services/cce-index';
 import { getSemanticFromCache, readAndBuildSemanticObj, saveSemanticToCache } from '../../services/three-column-semantic';
 import {
@@ -491,6 +491,23 @@ export class ThreeColumnServer
       this.codePath = message.codePath;
     }
   };
+  /**
+   * 三栏联动读泳道文件做格式判断（T03）。
+   * 头部/尾部均为有限字节读取，避免按行读取大文件；现有泳道图（merged）按头部 64KB 判定，
+   * pro 泳道图由 isProSwimlaneFile 兼容格式化后的头部窗口差异。
+   * 识别为 pro 泳道图时提示"暂不支持"并中止（需求 4.14）。
+   */
+  private async readSwimHeadForLinkage(): Promise<{ blocked: boolean; headText: string }> {
+    const headText = this.swimDataPath ? await readFileHeadText(this.swimDataPath) : '';
+    if (this.swimDataPath && await isProSwimlaneFile(this.swimDataPath)) {
+      const msg = t('pypto.proSwimlane.threeColumnNotSupported');
+      this.setRef('dataError', { msg });
+      vscode.window.showInformationMessage(msg);
+      return { blocked: true, headText };
+    }
+    return { blocked: false, headText };
+  }
+
   @viewApi()
   public getSwimData = async (message) => {
     if (message.swimDataPath) {
@@ -499,8 +516,11 @@ export class ThreeColumnServer
     if (!this.swimDataPath) {
       return;
     }
-    const content = ((await readFirstNLines(this.swimDataPath, 10)) as string[]).join('');
-    const isGoogleFormat = content.includes('traceEvents');
+    const { blocked, headText } = await this.readSwimHeadForLinkage();
+    if (blocked) {
+      return;
+    }
+    const isGoogleFormat = headText.includes('traceEvents');
     if (!isGoogleFormat) {
       this.setRef('dataError', { msg: t('pypto.threeCol.notTraceFormat')});
       return;
@@ -519,8 +539,11 @@ export class ThreeColumnServer
     if (!this.swimDataPath) {
       return;
     }
-    const content = ((await readFirstNLines(this.swimDataPath, 10)) as string[]).join('');
-    const isGoogleFormat = content.includes('traceEvents');
+    const { blocked, headText } = await this.readSwimHeadForLinkage();
+    if (blocked) {
+      return;
+    }
+    const isGoogleFormat = headText.includes('traceEvents');
     if (!isGoogleFormat) {
       this.setRef('dataError', { msg: t('pypto.threeCol.notTraceFormat')});
       return;

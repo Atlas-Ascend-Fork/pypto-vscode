@@ -106,7 +106,10 @@ const { mocks } = vi.hoisted(() => ({
       existsSync: vi.fn(),
     },
     stream: { Readable: { from: vi.fn(), toWeb: vi.fn() } },
-    fileSystem: { readFirstNLines: vi.fn() },
+    proSwimlaneReader: {
+      readFileHeadText: vi.fn().mockResolvedValue(''),
+      isProSwimlaneFile: vi.fn().mockResolvedValue(false),
+    },
     runDataApi: { getRunDataList: vi.fn(), GetOutputRecordParams: {} },
     graphData: {
       SingleGraphData: class {
@@ -156,7 +159,10 @@ vi.mock('node:fs', () => ({ default: mocks.fs, readdirSync: mocks.fs.readdirSync
 
 vi.mock('node:stream', () => ({ default: mocks.stream, Readable: mocks.stream.Readable }));
 
-vi.mock(import('../../../../src/utils/file-system'), () => ({ readFirstNLines: mocks.fileSystem.readFirstNLines }));
+vi.mock(import('../../../../src/converter/proSwimlaneReader'), () => ({
+  readFileHeadText: mocks.proSwimlaneReader.readFileHeadText,
+  isProSwimlaneFile: mocks.proSwimlaneReader.isProSwimlaneFile,
+}));
 
 vi.mock(import('../../../../src/services/run-data/api'), () => ({
   getRunDataList: mocks.runDataApi.getRunDataList,
@@ -529,7 +535,10 @@ describe('ThreeColumnServer.fetchVscodeState', () => {
 });
 
 describe('ThreeColumnServer.getSwimData', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.proSwimlaneReader.isProSwimlaneFile.mockResolvedValue(false);
+  });
 
   it('returns early when no swimDataPath', async () => {
     const server = createServer();
@@ -539,15 +548,25 @@ describe('ThreeColumnServer.getSwimData', () => {
   });
 
   it('sets dataError when content is not Google format', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"tasks":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"tasks":[]}');
     const server = createServer();
     server.swimDataPath = '/swim.json';
     await server.getSwimData({});
     expect(server.getRef('dataError')).toBeDefined();
   });
 
+  it('blocks pro swimlane files with notSupported message', async () => {
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[{"cat":"pypto.busy"}]}');
+    mocks.proSwimlaneReader.isProSwimlaneFile.mockResolvedValue(true);
+    const server = createServer();
+    server.swimDataPath = '/pro.json';
+    await server.getSwimData({});
+    expect(server.getRef('dataError')).toBeDefined();
+    expect(mocks.swimGraphMsgHandler.getSwimData).not.toHaveBeenCalled();
+  });
+
   it('returns stream when packages available', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"traceEvents":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[]}');
     mocks.swimGraphMsgHandler.getSwimData.mockResolvedValue([{ type: 'events' }]);
     mocks.stream.Readable.from.mockReturnValue({});
     mocks.stream.Readable.toWeb.mockReturnValue({ web: true });
@@ -558,7 +577,7 @@ describe('ThreeColumnServer.getSwimData', () => {
   });
 
   it('updates swimDataPath from message', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"traceEvents":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[]}');
     mocks.swimGraphMsgHandler.getSwimData.mockResolvedValue(null);
     const server = createServer();
     await server.getSwimData({ swimDataPath: '/new/swim.json' });
@@ -567,7 +586,10 @@ describe('ThreeColumnServer.getSwimData', () => {
 });
 
 describe('ThreeColumnServer.getData', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.proSwimlaneReader.isProSwimlaneFile.mockResolvedValue(false);
+  });
 
   it('returns early when no swimDataPath', async () => {
     const server = createServer();
@@ -577,15 +599,25 @@ describe('ThreeColumnServer.getData', () => {
   });
 
   it('sets dataError when content is not Google format', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"tasks":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"tasks":[]}');
     const server = createServer();
     server.swimDataPath = '/swim.json';
     await server.getData({});
     expect(server.getRef('dataError')).toBeDefined();
   });
 
+  it('blocks pro swimlane files with notSupported message', async () => {
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[{"cat":"pypto.busy"}]}');
+    mocks.proSwimlaneReader.isProSwimlaneFile.mockResolvedValue(true);
+    const server = createServer();
+    server.swimDataPath = '/pro.json';
+    await server.getData({});
+    expect(server.getRef('dataError')).toBeDefined();
+    expect(mocks.swimGraphMsgHandler.getData).not.toHaveBeenCalled();
+  });
+
   it('returns stream when data is array', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"traceEvents":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[]}');
     mocks.swimGraphMsgHandler.getData.mockResolvedValue([{ type: 'events' }]);
     mocks.stream.Readable.from.mockReturnValue({});
     mocks.stream.Readable.toWeb.mockReturnValue({ web: true });
@@ -596,7 +628,7 @@ describe('ThreeColumnServer.getData', () => {
   });
 
   it('returns data when not array', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"traceEvents":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[]}');
     mocks.swimGraphMsgHandler.getData.mockResolvedValue({ data: 'non-array' });
     const server = createServer();
     server.swimDataPath = '/swim.json';
@@ -605,7 +637,7 @@ describe('ThreeColumnServer.getData', () => {
   });
 
   it('returns undefined when packages is null in getSwimData', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"traceEvents":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[]}');
     mocks.swimGraphMsgHandler.getSwimData.mockResolvedValue(null);
     const server = createServer();
     server.swimDataPath = '/swim.json';
@@ -1000,7 +1032,7 @@ describe('ThreeColumnServer coverage supplements', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
   it('getData updates swimDataPath from message', async () => {
-    mocks.fileSystem.readFirstNLines.mockResolvedValue(['{"traceEvents":[]}']);
+    mocks.proSwimlaneReader.readFileHeadText.mockResolvedValue('{"traceEvents":[]}');
     mocks.swimGraphMsgHandler.getData.mockResolvedValue({ data: 'non-array' });
     const server = createServer();
     server.swimDataPath = undefined;
