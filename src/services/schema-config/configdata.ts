@@ -83,6 +83,10 @@ export class ConfigDataService extends BasicService {
     this.emitConfigDataUpdate();
 
     for (const workspaceFolder of workspaceFolders) {
+      // 虚拟工作区（collab:// 等）上逐目录 readDirectory 会放大为远程 readdir 请求风暴，仅扫描本地 file 协议目录
+      if (workspaceFolder.uri.scheme !== 'file') {
+        continue;
+      }
       await this.processWorkspaceFolder(workspaceFolder);
     }
     // 扫描完成

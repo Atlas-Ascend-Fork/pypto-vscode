@@ -198,6 +198,17 @@ describe('RunConfigLanguageFeaturesService', () => {
     expect(transformed.properties.pass.description).toBe('Pass');
   });
 
+  it('skips virtual scheme workspace folders during scan', async () => {
+    (workspace as any).workspaceFolders = [{ uri: { ...Uri.file('/collab-ws'), scheme: 'collab' }, name: 'collab-ws' }];
+
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect((service as any)._scanStatus).toBe('completed');
+    expect((service as any)._configSchemaMap).toHaveLength(0);
+    const scannedPaths = vi.mocked(workspace.fs.readDirectory).mock.calls.map(([uri]: [any]) => uri.fsPath);
+    expect(scannedPaths.some((p) => p.startsWith('/collab-ws'))).toBe(false);
+  });
+
   it('debounces repeated scan requests', async () => {
     const spy = vi.spyOn(service as any, '_doScanWorkspace');
 
@@ -338,6 +349,16 @@ describe('RunConfigLanguageFeaturesService', () => {
 
       expect((service as any)._configSchemaMap).toHaveLength(0);
       expect(jsonUpdate).not.toHaveBeenCalled();
+    });
+
+    it('ignores create events for virtual scheme resources', async () => {
+      const listener = lastListener(workspace.onDidCreateFiles);
+
+      await listener({ files: [{ ...Uri.file('/collab-ws/newdir'), scheme: 'collab' }] });
+
+      expect((service as any)._configSchemaMap).toHaveLength(0);
+      const statPaths = vi.mocked(workspace.fs.stat).mock.calls.map(([uri]: [any]) => uri.fsPath);
+      expect(statPaths.some((p) => p.startsWith('/collab-ws'))).toBe(false);
     });
 
     it('removes registrations for deleted config files', async () => {

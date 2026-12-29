@@ -106,6 +106,10 @@ export class RunConfigLanguageFeaturesService extends BasicService {
         if (this._isDisposed) {
           break;
         }
+        // 虚拟工作区（collab:// 等）上逐目录 readDirectory 会放大为远程 readdir 请求风暴，仅扫描本地 file 协议目录
+        if (workspaceFolder.uri.scheme !== 'file') {
+          continue;
+        }
         await this.scanWorkspaceFolder(workspaceFolder, scannedUris);
       }
       if (!this._isDisposed) {
@@ -450,6 +454,10 @@ export class RunConfigLanguageFeaturesService extends BasicService {
       if (this._isDisposed) {
         break;
       }
+      // 虚拟工作区资源跳过，避免创建目录时触发子树远程遍历
+      if (uri.scheme !== 'file') {
+        continue;
+      }
       try {
         const stat = await vscode.workspace.fs.stat(uri);
         if (stat.type === vscode.FileType.File) {
@@ -565,6 +573,10 @@ export class RunConfigLanguageFeaturesService extends BasicService {
   // 收集新资源的目标文件
   private async collectNewTargetFiles(uri: vscode.Uri): Promise<vscode.Uri[]> {
     const newTargetFiles: vscode.Uri[] = [];
+    // 虚拟工作区资源跳过，避免重命名目录时触发子树远程遍历
+    if (uri.scheme !== 'file') {
+      return newTargetFiles;
+    }
     try {
       const newStat = await vscode.workspace.fs.stat(uri);
       if (newStat.type === vscode.FileType.File) {

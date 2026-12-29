@@ -191,6 +191,43 @@ describe('schema-config/configdata', () => {
       service.dispose();
     });
 
+    it('skips virtual scheme workspace folders and only scans local ones', async () => {
+      vi.resetModules();
+      vi.mocked(vscode.workspace).workspaceFolders = [
+        { uri: vscode.Uri.file('/ws'), name: 'local' },
+        { uri: { ...vscode.Uri.file('/collab-ws'), scheme: 'collab' }, name: 'collab-ws' },
+      ] as any;
+      const listings: Record<string, [string, vscode.FileType][]> = {
+        '/ws': [['tile_fwk_config.json', vscode.FileType.File]],
+      };
+      vi.mocked(vscode.workspace.fs.readDirectory).mockImplementation(async (uri: any) => {
+        const listing = listings[uri.fsPath];
+        if (!listing) {
+          throw new Error('ENOENT');
+        }
+        return listing as any;
+      });
+      vi.mocked(vscode.workspace.fs.stat).mockResolvedValue({
+        type: vscode.FileType.File,
+        mtime: 1700000000000,
+        size: 128,
+      } as any);
+
+      const { ConfigDataService } = await import('../../../../src/services/schema-config/configdata');
+      const service = new ConfigDataService();
+      await service.scanDirectory();
+
+      const data = service.getConfigData();
+      expect(data.status).toBe('completed');
+      expect(data.files).toHaveLength(1);
+      expect(data.files[0]).toMatchObject({ fileName: 'tile_fwk_config.json', workspaceName: 'local' });
+
+      const scannedPaths = vi.mocked(vscode.workspace.fs.readDirectory).mock.calls.map(([uri]: [any]) => uri.fsPath);
+      expect(scannedPaths.length).toBeGreaterThan(0);
+      expect(scannedPaths.every((p) => p === '/ws')).toBe(true);
+      service.dispose();
+    });
+
     it('should reset status on dispose', async () => {
       vi.resetModules();
       vi.mocked(vscode.workspace).workspaceFolders = undefined;
