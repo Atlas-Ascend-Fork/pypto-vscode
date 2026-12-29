@@ -175,6 +175,15 @@ export const ConfigurationTarget = { Global: 1, Workspace: 2, WorkspaceFolder: 3
 export const FileType = { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 };
 export const ProgressLocation = { SourceControl: 1, Window: 10, Notification: 15 };
 export const env = { language: 'en' };
+
+// CodeAgent 桌面版专属 API，普通 VSCode 环境下为 undefined；mock 提供可断言的注册桩
+export const agentWindow = {
+  registerTool: vi.fn(() => disposable),
+};
+
+export class ThemeIcon {
+  constructor(public id: string) {}
+}
 export const languages = {
   registerCodeLensProvider: vi.fn(() => disposable),
 };
@@ -315,6 +324,8 @@ export default {
   FileType,
   ProgressLocation,
   env,
+  agentWindow,
+  ThemeIcon,
   ColorThemeKind,
   EndOfLine,
   TextEditorRevealType,

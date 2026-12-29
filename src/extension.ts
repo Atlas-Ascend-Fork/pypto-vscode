@@ -38,6 +38,7 @@ import { openPyPTOWelcome } from './services/tmp-view-opener';
 import { PyptoJitCodeLensProvider } from './view/pyptoJitCodeLensProvider';
 import { PyptoJitService } from './services/pyptoJitService';
 import { SampleManager } from './services/welcome/sample';
+import { registerAgentWindowTool } from './view/agentWindowTool';
 
 const i18next = require('i18next');
 const config = globalConfig;
@@ -48,6 +49,9 @@ export let sampleManager: SampleManager;
 
 export async function activate(context: ExtensionContext) {
   extensionContext = context;
+
+  // CodeAgent 桌面版工具按钮注册前置，避免后续初始化异常导致注册不执行
+  registerAgentWindowTool(context);
 
   const resources = {
     en: {
