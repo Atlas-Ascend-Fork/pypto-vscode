@@ -108,12 +108,12 @@ import type { ProSwimlaneNode } from 'ext:/converter/proSwimlaneModel';
 
 import { proSwimlaneStoreKey } from '../service/pro-swimlane-store';
 import { proSelectionCoordinatorKey } from '../service/pro-selection';
-import { SliceMipmap } from '../../swimGraph/swimGraphProcesses/render/mipmapRender';
 import {
   buildProChartData,
   getProModelTimeRange,
   type ProChartMode,
 } from '../service/pro-chart-adapter';
+import { initializeProThreadMipmap, shouldInitializeProMipmapThread } from '../service/pro-mipmap';
 import {
   calculateProMaxScale,
   calculateProSliderMaxCount,
@@ -658,23 +658,15 @@ let proEventGeometryWidth = 0;
 // 当前 offsetX 对应的 canvas 宽度；宽度变化时按比例调整 offsetX 以保持可见时间范围。
 let proViewportWidth = 0;
 
-const PRO_FUNCTION_MIPMAP_EVENT_THRESHOLD = 200;
-const PRO_FUNCTION_MIPMAP_PIXEL_THRESHOLD = 5;
-
-function initializeFunctionMipmaps(): void {
-  if (!proFunctionLanesAlwaysVisible.value) {
-    return;
-  }
+// pro 流水图与指令图的非 counter 轨道统一使用 5px mipmap；首屏和后续 transform 走同一绘制路径。
+function initializeProMipmaps(): void {
   swimDataManager.getAllProcesses().forEach((process) => {
     for (const thread of Array.from(process.threads.values())) {
-      const mipmapThread = thread as any;
-      if (mipmapThread.kind !== 'function' || mipmapThread.eventIds.length <= PRO_FUNCTION_MIPMAP_EVENT_THRESHOLD || mipmapThread._sliceMipmap) {
+      if (!shouldInitializeProMipmapThread(thread)) {
         continue;
       }
-      const events = mipmapThread.eventIds.map((eventId) => swimDataManager.getEventById(eventId)).filter(Boolean);
-      mipmapThread._sliceMipmap = new SliceMipmap(events);
-      mipmapThread._proMipmapVisual = true;
-      mipmapThread._proMipmapPixelThreshold = PRO_FUNCTION_MIPMAP_PIXEL_THRESHOLD;
+      const events = thread.eventIds.map((eventId) => swimDataManager.getEventById(eventId)).filter(Boolean);
+      initializeProThreadMipmap(thread, events);
     }
   });
 }
@@ -691,7 +683,7 @@ function initializeData(): void {
   }
   threadCache.clear();
   swimDataManager.initializeFromData(result.data, processExpanded, lane2line, false, false);
-  initializeFunctionMipmaps();
+  initializeProMipmaps();
   buildNodeEventIndex();
   buildNodeSelectionMap();
   tsScale.value = result.data.tsScale;

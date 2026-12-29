@@ -34,6 +34,8 @@ export interface ThreadInfo {
   _counterBaseY?: number;
   _pinnedCounterBaseY?: number;
   _isMipmapMode?: boolean;
+  _proMipmapVisual?: boolean;
+  _proMipmapPixelThreshold?: number;
   maxCount?: number;
   argKey?: string;
   ph?: string;

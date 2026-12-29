@@ -2592,7 +2592,7 @@ const transformEvents = (process, processKey, skipViewportFilter = false) => {
       if (!skipViewportFilter && !isThreadInViewport(threadY, threadHeight, top, bottom)) {
         continue;
       }
-      if (isProFunctionLanesMode() && proThreadDrawDataWidth.get(thread) !== viewState.canvasCssWidth) {
+      if (thread._proMipmapVisual && proThreadDrawDataWidth.get(thread) !== viewState.canvasCssWidth) {
         computeEventThreadDrawData(thread, threadY, processKey);
       }
       if (thread.isCounter) {
@@ -2637,10 +2637,10 @@ const getFunctionThreadEvents = (thread) => {
   return events;
 };
 
-// 缩放冻结期间按当前视野取函数轨道事件，使聚合范围与当前视口一致。
-const getFunctionTimeRange = (thread) => {
+// 缩放冻结期间按当前视野取 pro 轨道事件，函数与普通轨道的聚合范围保持一致。
+const getThreadVisibleTimeRange = (thread) => {
   const frozenRange = { startTime: timelineState.startTime, endTime: timelineState.endTime };
-  if (!isProFunctionLanesMode() || thread.kind !== 'function' || !freezeVisibleRange.value) {
+  if (!thread?._proMipmapVisual || !freezeVisibleRange.value) {
     return frozenRange;
   }
   const width = viewState.canvasCssWidth;
@@ -2695,7 +2695,7 @@ const drawTransformEvent = (thread, eventCtx, isPinned = false, processKey = '',
       }
     } else if (!drawColorDatas.length) {
       const { eventIds } = thread;
-      const visibleTimeRange = getFunctionTimeRange(thread);
+      const visibleTimeRange = getThreadVisibleTimeRange(thread);
       const { leftBound, rightBound } = findVisibleEventRange(
         thread, visibleTimeRange.startTime, visibleTimeRange.endTime
       );
@@ -3978,13 +3978,18 @@ const computeEventThreadDrawData = (thread, threadY, processKey) => {
 const drawEventThread = (thread, ctx, threadY, processKey) => {
   const proLaneMode = isProFunctionLanesMode();
   const visible = isThreadVisible(thread, processKey);
-  if (proLaneMode && !visible && !thread.isPinned) {
+  if (!visible && !thread.isPinned && (proLaneMode || thread._proMipmapVisual)) {
     return;
   }
   const eventDatas = computeEventThreadDrawData(thread, threadY, processKey);
-  if (visible || thread.isPinned) {
-    eventRenderer.drawEvent(eventDatas, ctx, false, pinnedStatus.value);
+  if (!(visible || thread.isPinned)) {
+    return;
   }
+  if (thread._proMipmapVisual && shouldUseSliceMipmap(thread)) {
+    drawTransformEvent(thread, ctx, pinnedStatus.value, processKey);
+    return;
+  }
+  eventRenderer.drawEvent(eventDatas, ctx, false, pinnedStatus.value);
 };
 
 // 全部的节点数据包括坐标和初始颜色
@@ -4257,7 +4262,7 @@ const renderThreadText = (thread, ctx, selectedInfo, isHighlighting, isAicpuProc
   const functionEvents = isProFunctionLanesMode() && thread.kind === 'function'
     ? getFunctionThreadEvents(thread)
     : null;
-  const visibleTimeRange = getFunctionTimeRange(thread);
+  const visibleTimeRange = getThreadVisibleTimeRange(thread);
   const { leftBound, rightBound } = findVisibleEventRange(
     thread, visibleTimeRange.startTime, visibleTimeRange.endTime
   );
