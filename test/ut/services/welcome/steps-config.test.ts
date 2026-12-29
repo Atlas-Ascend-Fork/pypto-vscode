@@ -78,7 +78,7 @@ describe('welcome/steps-config', () => {
       await registerWebviewMessageListener(message);
 
       expect(mockGlobalState.update).not.toHaveBeenCalled();
-      expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('插件未激活，无法获取上下文！');
+      expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('PyPTOToolkit.welcome.notActivated');
 
       vi.mocked(await import('../../../../src/extension')).extensionContext = originalContext;
     });

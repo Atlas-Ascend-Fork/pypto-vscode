@@ -1073,7 +1073,7 @@ export async function parseSwimLaneInfo(traceData: any, pmuInfo: any, task2topo:
              stream.pipe(jsonParser, { end: true });
              jsonParser.pipe(arrayStreamer);
            } else if (trimmed.length > 10) {
-             reject(new Error('无法识别的JSON格式'));
+             reject(new Error(t('pypto.unrecognizedJsonFormat') as string));
              stream.destroy();
            }
          };
@@ -1200,7 +1200,7 @@ export async function getSavedSwimDataFileStreamAll(swimPath: string): Promise<a
       });
       
       pipeline.on('error', (error) => {
-          reject(new Error(`JSON解析失败: ${error.message}`));
+          reject(new Error(t('pypto.jsonParseFail', { reason: error.message }) as string));
       });
   });
 }

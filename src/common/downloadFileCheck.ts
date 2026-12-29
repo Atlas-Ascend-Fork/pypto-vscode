@@ -124,7 +124,7 @@ async function downloadFile(base64DataUrl: any, fileUri: vscode.Uri): Promise<{ 
         // 2. 检查是否为 data URL
         const DATA_URL_PREFIX = 'data:';
         if (!base64DataUrl.startsWith(DATA_URL_PREFIX)) {
-            throw new Error('不是有效的 Data URL 格式');
+            throw new Error(t('pypto.invalidDataUrl') as string);
         }
 
         // 3. 提取 Base64 部分（支持 base64 或 utf8 编码）
@@ -133,12 +133,12 @@ async function downloadFile(base64DataUrl: any, fileUri: vscode.Uri): Promise<{ 
 
         if (base64DataUrl.includes('base64,')) {
             const parts = base64DataUrl.split('base64,');
-            if (parts.length !== 2) throw new Error('Base64 格式错误');
+            if (parts.length !== 2) throw new Error(t('pypto.invalidBase64') as string);
             rawData = parts[1];
             isBase64 = true;
         } else if (base64DataUrl.includes('utf8,')) {
             const parts = base64DataUrl.split('utf8,');
-            if (parts.length !== 2) throw new Error('UTF-8 Data URL 格式错误');
+            if (parts.length !== 2) throw new Error(t('pypto.invalidUtf8DataUrl') as string);
             rawData = decodeURIComponent(parts[1]);
             isBase64 = false;
         } else {

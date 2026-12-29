@@ -406,7 +406,7 @@ export abstract class BaseGraphMsgHandler {
       editor.selection = new Selection(pos, pos);
       editor.revealRange(new Range(pos, pos));
     } catch (err: any) {
-      window.showWarningMessage(`无法打开文件: ${data.file} (${err.message})`);
+      window.showWarningMessage(t('pypto.cannotOpenFile', { file: data.file, reason: err.message }));
     }
   }
 

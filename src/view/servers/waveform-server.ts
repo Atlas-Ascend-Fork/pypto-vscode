@@ -17,6 +17,7 @@ import { viewApi, viewRefs, ViewServer } from '../../core/view/view-server';
 import { ViewServerContext } from '../../core/view/view-server-context';
 import { IWaveformApis, IWaveformRefs, IWaveformServer } from './view-server-interface';
 import { parseVcdStream, VcdParsedData } from '../../converter/vcdConverter';
+import { t } from 'i18next';
 
 @viewRefs(['WaveformData', 'ErrorMessage'])
 export class WaveformServer extends ViewServer<IWaveformApis, IWaveformRefs> implements IWaveformServer {
@@ -40,7 +41,7 @@ export class WaveformServer extends ViewServer<IWaveformApis, IWaveformRefs> imp
   public loadWaveformData = async () => {
     const fsPath = this.query?._path ?? '';
     if (!fsPath) {
-      this.setRef('ErrorMessage', { data: '文件路径为空' });
+      this.setRef('ErrorMessage', { data: t('pypto.filePathEmpty') });
       return;
     }
     try {
@@ -61,7 +62,7 @@ export class WaveformServer extends ViewServer<IWaveformApis, IWaveformRefs> imp
         changes: changesObj,
       });
     } catch (error: any) {
-      this.setRef('ErrorMessage', { data: `解析 VCD 文件失败: ${error.message}` });
+      this.setRef('ErrorMessage', { data: t('pypto.parseVcdFail', { reason: error.message }) });
     }
   };
 

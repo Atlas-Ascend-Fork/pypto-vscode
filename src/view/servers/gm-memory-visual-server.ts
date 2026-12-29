@@ -17,6 +17,7 @@ import { ViewServerContext } from '../../core/view/view-server-context';
 import { IGmMemoryVisualApis, IGmMemoryVisualRefs, IGmMemoryVisualServer } from './view-server-interface';
 import * as vscode from 'vscode';
 import { performance } from 'node:perf_hooks';
+import { t } from 'i18next';
 
 export interface GmMemoryVisualTimings {
   decode: number;
@@ -120,6 +121,6 @@ export async function readJsonText(fsPath: string, timings = { decode: 0, fileRe
       return fileContent;
     } catch (error: any) {
       console.error('读取或解析 JSON 文件失败:', error);
-      vscode.window.showErrorMessage(`读取文件失败: ${error.message}`);
+      vscode.window.showErrorMessage(t('pypto.readFileFail', { reason: error.message }));
     }
 }

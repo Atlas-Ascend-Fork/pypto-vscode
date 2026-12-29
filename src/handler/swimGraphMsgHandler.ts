@@ -708,8 +708,8 @@ export abstract class SwimGraphMsgHandler {
         }
 
         if (!existsSync(comGraphPath)) {
-            window.showErrorMessage(`${t('pypto.fileNodeExist')}: ${comGraphPath}`, t('unbind')).then((res: string | undefined) => {
-                if (res === t('unbind')) {
+            window.showErrorMessage(`${t('pypto.fileNodeExist')}: ${comGraphPath}`, t('pypto.unbind')).then((res: string | undefined) => {
+                if (res === t('pypto.unbind')) {
                     this.unbindComGraph(server);
                 }
             });

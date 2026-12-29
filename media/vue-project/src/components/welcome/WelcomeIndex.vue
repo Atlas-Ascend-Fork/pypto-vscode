@@ -139,7 +139,7 @@
                 <div v-else class="carousel-wrapper">
                   <!-- 轮播图片列表 -->
                   <img class="carousel-image" v-for="(img, idx) in images" :key="idx" :src="img"
-                    :class="{ 'carousel-active': currentCarouselIndex === idx }" alt="轮播图${idx+1}" />
+                    :class="{ 'carousel-active': currentCarouselIndex === idx }" :alt="$t('welcome.carouselAlt', { index: idx + 1 })" />
                 </div>
               </div>
             </div>

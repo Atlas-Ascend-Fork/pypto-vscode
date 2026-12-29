@@ -453,6 +453,7 @@ export default {
     },
     welcome: {
         startUsingPyPTOToolkit: 'Start Using PyPTO Toolkit',
+        carouselAlt: 'Carousel image {index}',
         pyptoEfficiencyPlugin: 'PyPTO Efficiency Plugin',
         version: 'Version',
         linuxEnvironmentWarning: 'Please configure Linux remote connection to run',
@@ -671,5 +672,6 @@ export default {
     waveform: {
         zoomMaxIn: 'Maximum zoom level reached',
         zoomMaxOut: 'Minimum zoom level reached',
+        unknownError: 'Unknown error',
     },
 }

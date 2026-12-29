@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Copyright (c) 2025-2026 Huawei Technologies Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { t } from 'i18next';
 import {
   FourcolLoadStats,
   buildPyOpmagicMap,
@@ -387,12 +388,12 @@ export async function runFourColTest(pyPath: string): Promise<{ pass: number; fa
         fail++;
         const message = error instanceof Error ? error.message : String(error);
         log(`[ERROR] ${message}`);
-        vscode.window.showErrorMessage(`test4col 执行失败: ${message}`);
+        vscode.window.showErrorMessage(t('pypto.test4colRunFail', { reason: message }));
       }
       log(`==== 测试结束: ${pass} 通过, ${fail} 失败 ====`);
     },
   );
-  const summary = `test4col 完成: ${pass} 通过, ${fail} 失败（详细日志在调试控制台）`;
+  const summary = t('pypto.test4colDone', { pass, fail });
   if (fail > 0) {
     vscode.window.showWarningMessage(summary);
   } else {

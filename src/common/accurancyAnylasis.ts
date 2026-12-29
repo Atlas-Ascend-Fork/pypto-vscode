@@ -478,12 +478,12 @@ export async function getComGraphDataDetail(filePath: string, phaseName: string,
 export function getSortedVerifyFiles(directoryPath: string, from: string): string[] {
   // 验证目录有效性
   if (!fs.existsSync(directoryPath)) {
-    throw new Error(`目录不存在: ${directoryPath}`);
+    throw new Error(t('pypto.dirNotExist', { path: directoryPath }) as string);
   }
   
   const stat = fs.statSync(directoryPath);
   if (!stat.isDirectory()) {
-    throw new Error(`路径不是目录: ${directoryPath}`);
+    throw new Error(t('pypto.notDirectory', { path: directoryPath }) as string);
   }
 
   // 正则匹配：捕获最后一个 ~ 和 .csv 之间的纯数字时间戳

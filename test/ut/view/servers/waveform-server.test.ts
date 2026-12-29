@@ -107,7 +107,7 @@ describe('WaveformServer', () => {
   it('loadWaveformData sets ErrorMessage when path is empty', async () => {
     const server = createServer({});
     await server.loadWaveformData();
-    expect(server.getRef('ErrorMessage')).toEqual({ data: '文件路径为空' });
+    expect(server.getRef('ErrorMessage')).toEqual({ data: 'pypto.filePathEmpty' });
     expect(parseVcdStream).not.toHaveBeenCalled();
   });
 
@@ -136,7 +136,7 @@ describe('WaveformServer', () => {
 
     await server.loadWaveformData();
 
-    expect(server.getRef('ErrorMessage')).toEqual({ data: '解析 VCD 文件失败: boom' });
+    expect(server.getRef('ErrorMessage')).toEqual({ data: 'pypto.parseVcdFail' });
     expect(server.getRef('WaveformData')).toBeUndefined();
   });
 

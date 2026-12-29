@@ -327,7 +327,7 @@ export class SmartLogExtractor {
       let isSettled = false;
 
       if (!fs.existsSync(filePath)) {
-        reject(new Error(`文件不存在: ${filePath}`));
+        reject(new Error(t('pypto.fileNotExist', { path: filePath }) as string));
         return;
       }
 

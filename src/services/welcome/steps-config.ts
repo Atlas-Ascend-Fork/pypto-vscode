@@ -15,10 +15,11 @@
 import { UpdateWelcomeStateParams } from '../../types/welcome';
 import { extensionContext } from '../../extension';
 import * as vscode from 'vscode';
+import { t } from 'i18next';
 
 export async function registerWebviewMessageListener(message) {
   if (!extensionContext) {
-    vscode.window.showErrorMessage('插件未激活，无法获取上下文！');
+    vscode.window.showErrorMessage(t('PyPTOToolkit.welcome.notActivated'));
     return;
   }
   switch (message.type) {

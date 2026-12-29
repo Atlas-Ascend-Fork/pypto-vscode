@@ -454,6 +454,7 @@ export default {
     },
     welcome: {
         startUsingPyPTOToolkit: '开始使用 PyPTO Toolkit',
+        carouselAlt: '轮播图{index}',
         pyptoEfficiencyPlugin: 'PyPTO 效率提升插件',
         version: 'Version',
         linuxEnvironmentWarning: '无法在当前环境下运行Python文件，请配置Linux远程连接',
@@ -671,5 +672,6 @@ export default {
     waveform: {
         zoomMaxIn: '已放大到最大倍数',
         zoomMaxOut: '已缩小到最小倍数',
+        unknownError: '未知错误',
     },
 }

@@ -59,7 +59,7 @@ export class RegisterCommand {
       const fileUri = await vscode.window.showOpenDialog({
         canSelectMany: false,
         filters: { 'CSV Files': ['csv'] },
-        openLabel: '选择 CSV 文件',
+        openLabel: _('pypto.selectCsvFile'),
       });
       const filePath = fileUri?.[0].fsPath ?? undefined;
       if (!filePath || filePath.length === 0) return;
@@ -271,8 +271,8 @@ export class RegisterCommand {
         canSelectFiles: true,
         canSelectFolders: false,
         filters: { 'Python Files': ['py']},
-        openLabel: '选择 py 文件',
-        title: '选择四联动测试的 py 文件（需位于 <data>/kernel_src/ 目录下）',
+        openLabel: _('pypto.selectPyFile'),
+        title: _('pypto.test4colSelectPyTitle'),
       });
       const pyPath = fileUri?.[0].fsPath;
       if (!pyPath || pyPath.length === 0) {

@@ -36,7 +36,7 @@ export class SampleManager {
 
   constructor() {
     if (!extensionContext) {
-      vscode.window.showErrorMessage('插件未激活，无法获取上下文！');
+      vscode.window.showErrorMessage(t('PyPTOToolkit.welcome.notActivated'));
       return;
     }
 

@@ -370,7 +370,7 @@ describe('welcome/run-python', () => {
 
       expect(result).toBe(true);
       expect(mockFs.promises.copyFile).not.toHaveBeenCalled();
-      expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('EPERM'));
+      expect(vscode.window.showErrorMessage).toHaveBeenCalledWith('PyPTOToolkit.welcome.runPython.createDemoDirFail');
       expect(getPythonRunCalls()).toHaveLength(1);
     });
   });

@@ -16,6 +16,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
+import { t } from 'i18next';
 import { getExtensionMode, getPythonOutputChannel, runPythonScript } from './run-python';
 import { extensionContext, sampleManager } from '../../extension';
 import { readWholeFileByTextDocument } from './getPythonCode';
@@ -27,7 +28,7 @@ import { WelcomeViewServer } from '../../view/servers/welcom-server';
 export async function getInitPythonProject(address = 'https://pypi.tuna.tsinghua.edu.cn/simple') {
   // 校验前置条件
   if (!extensionContext) {
-    vscode.window.showErrorMessage('插件未激活，无法获取上下文！');
+    vscode.window.showErrorMessage(t('PyPTOToolkit.welcome.notActivated'));
     return;
   }
   const outputChannel = getPythonOutputChannel();
@@ -48,8 +49,8 @@ export async function getInitPythonProject(address = 'https://pypi.tuna.tsinghua
   }
 
   if (!fs.existsSync(pythonFilePath)) {
-    const errorMsg = `Python文件不存在：${pythonFilePath}`;
-    outputChannel.appendLine(`[错误] ${errorMsg}`);
+    const errorMsg = t('PyPTOToolkit.welcome.pythonFileNotExist', { path: pythonFilePath });
+    outputChannel.appendLine(`[error] ${errorMsg}`);
     vscode.window.showErrorMessage(errorMsg);
     return;
   }
@@ -93,7 +94,7 @@ function toLowerCaseDriveLetter(filePath) {
 export function getMockDataPath() {
   // 校验前置条件
   if (!extensionContext) {
-    vscode.window.showErrorMessage('插件未激活，无法获取上下文！');
+    vscode.window.showErrorMessage(t('PyPTOToolkit.welcome.notActivated'));
     return '';
   }
   const extensionRoot = extensionContext.extensionPath;
@@ -144,7 +145,7 @@ export async function getSwimPath() {
 export async function getPluginVersion() {
   // 校验前置条件
   if (!extensionContext) {
-    vscode.window.showErrorMessage('插件未激活，无法获取上下文！');
+    vscode.window.showErrorMessage(t('PyPTOToolkit.welcome.notActivated'));
     return;
   }
   const version = extensionContext.extension.packageJSON.version;
@@ -157,7 +158,7 @@ export async function getPluginVersion() {
 export async function getPythonFileCode() {
   // 校验前置条件
   if (!extensionContext) {
-    vscode.window.showErrorMessage('插件未激活，无法获取上下文！');
+    vscode.window.showErrorMessage(t('PyPTOToolkit.welcome.notActivated'));
     return '';
   }
   const extensionRoot = extensionContext.extensionPath;

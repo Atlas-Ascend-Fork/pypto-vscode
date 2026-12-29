@@ -139,7 +139,7 @@ const signalMap = computed(() => {
 
 watch(server.ErrorMessage, (newValue) => {
   if (newValue) {
-    errorMessage.value = (newValue as any).data || '未知错误';
+    errorMessage.value = (newValue as any).data || t('waveform.unknownError');
   }
 });
 

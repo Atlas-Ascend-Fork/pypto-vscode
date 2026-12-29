@@ -243,13 +243,13 @@ async function copyPyToWorkspace(sourcePyPath: string, outputChannel: vscode.Out
   // 步骤1：校验是否打开了工作区
   const workspaceFolders = vscode.workspace.workspaceFolders;
   if (!workspaceFolders || workspaceFolders.length === 0) {
-    vscode.window.showWarningMessage('未打开工作区，示例将在插件临时目录中运行');
+    vscode.window.showWarningMessage(t('PyPTOToolkit.welcome.runPython.noWorkspace'));
     return null;
   }
 
   // 仅单个工作区根目录执行复制，多工作区直接终止操作，不进行复制
   if (workspaceFolders.length > 1) {
-    vscode.window.showWarningMessage('检测到多个工作区，示例将在插件临时目录中运行');
+    vscode.window.showWarningMessage(t('PyPTOToolkit.welcome.runPython.multiWorkspace'));
     return null;
   }
 
@@ -263,7 +263,7 @@ async function copyPyToWorkspace(sourcePyPath: string, outputChannel: vscode.Out
     await fs.promises.mkdir(demoDir, { recursive: true });
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    vscode.window.showErrorMessage(`创建示例目录失败（${demoDir}）: ${errMsg}`);
+    vscode.window.showErrorMessage(t('PyPTOToolkit.welcome.runPython.createDemoDirFail', { demoDir, reason: errMsg }));
     return null;
   }
 
@@ -307,7 +307,7 @@ export async function runPythonScript(outputChannel: vscode.OutputChannel, pytho
     const scriptPath = workspacePythonPath ?? pythonFilePath;
     const cwd = workspacePythonPath ? path.dirname(workspacePythonPath) : os.tmpdir();
     if (!workspacePythonPath) {
-      outputChannel.appendLine(`[warn] 示例未复制到工作区，降级执行插件内文件: ${scriptPath}`);
+      outputChannel.appendLine(`[warn] ${t('PyPTOToolkit.welcome.runPython.copyFallback', { path: scriptPath })}`);
     }
 
     outputChannel.appendLine(`[start run python file] ${new Date().toLocaleString()}`);
