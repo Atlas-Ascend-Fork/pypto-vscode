@@ -23,6 +23,7 @@ import { ViewServerContext } from '../../core/view/view-server-context';
 import { IControlFlowViewServer, IControlFlowApis, IControlFlowRefs } from './view-server-interface';
 import { getResDataSum, getPassInfoOfSinglePath, setCurAccuFilePath } from '../../common/accurancyAnylasis';
 import { quoteShellArg } from '../../utils/shell';
+import { getRemoteToolLanguageArg } from '../../lang';
 
 type Apis = IControlFlowApis;
 
@@ -91,7 +92,14 @@ export class ControlFlowViewServer extends ViewServer<Apis, Refs> implements ICo
 
       const pullDir = `${workspace},${userHome}/.pypto`;
       const mkdirPaths = [workspace, `${userHome}/.pypto`].map(quoteShellArg).join(' ');
-      const execCommand = `remote_tool.sh exec --command ${quoteShellArg(`mkdir -p ${mkdirPaths}`)} --pull-dir ${quoteShellArg(pullDir)}`;
+      const execCommand = [
+        'remote_tool.sh exec',
+        `--command ${quoteShellArg(`mkdir -p ${mkdirPaths}`)}`,
+        `--pull-dir ${quoteShellArg(pullDir)}`,
+        await getRemoteToolLanguageArg(),
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       const result = await new Promise<{ success: boolean; stdout: string; stderr: string; exitCode: number }>(
         (resolve) => {

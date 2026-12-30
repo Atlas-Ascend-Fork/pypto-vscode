@@ -21,6 +21,7 @@ import { t } from 'i18next';
 import * as fs from 'fs';
 import * as path from 'path';
 import { quoteShellArg } from '../../utils/shell';
+import { getRemoteToolLanguageArg } from '../../lang';
 
 interface ExecResult {
   success: boolean;
@@ -259,7 +260,14 @@ async function syncRemoteData(): Promise<void> {
     }
     const pyptoPath = `${userHome}/.pypto`;
     const mkdirCommand = `mkdir -p ${quoteShellArg(pyptoPath)}`;
-    const execCommand = `remote_tool.sh exec --no-sync --command ${quoteShellArg(mkdirCommand)} --pull-dir ${quoteShellArg(pyptoPath)}`;
+    const execCommand = [
+      'remote_tool.sh exec --no-sync',
+      `--command ${quoteShellArg(mkdirCommand)}`,
+      `--pull-dir ${quoteShellArg(pyptoPath)}`,
+      await getRemoteToolLanguageArg(),
+    ]
+      .filter(Boolean)
+      .join(' ');
     const progressTitle = t('pypto.remoteTool.syncing') ?? '';
     const result = await executeRemoteCommand(execCommand, progressTitle);
     showRemoteDataResult(result, execCommand);
@@ -291,7 +299,14 @@ export async function syncRunDataFiles(rundataJsonPath: string): Promise<{ allSy
     const pullDir = missingPaths.join(',');
     const mkdirPaths = missingPaths.map((fp) => quoteShellArg(path.dirname(fp))).join(' ');
     const mkdirCommand = `mkdir -p ${mkdirPaths}`;
-    const execCommand = `remote_tool.sh exec --no-sync --command ${quoteShellArg(mkdirCommand)} --pull-dir ${quoteShellArg(pullDir)}`;
+    const execCommand = [
+      'remote_tool.sh exec --no-sync',
+      `--command ${quoteShellArg(mkdirCommand)}`,
+      `--pull-dir ${quoteShellArg(pullDir)}`,
+      await getRemoteToolLanguageArg(),
+    ]
+      .filter(Boolean)
+      .join(' ');
     
     // 构建进度标题，区分文件和文件夹
     const progressTitle = buildSyncMessage(

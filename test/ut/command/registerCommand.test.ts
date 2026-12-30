@@ -712,6 +712,19 @@ describe('PyPTO.ExecuteRemoteCommand handler', () => {
     return callArgs![1] as () => Promise<void>;
   }
 
+  /** 模拟 remote_tool.sh：exec -h 输出 execHelp，其余调用成功 */
+  function mockRemoteTool(execHelp: string) {
+    mockExec.mockImplementation((cmd: string, _opts: unknown, cb: (error: null, stdout: string, stderr: string) => void) => {
+      cb(null, cmd === 'remote_tool.sh exec -h' ? execHelp : 'done ', ' ');
+    });
+  }
+
+  function getSyncCommand() {
+    const call = mockExec.mock.calls.find(([cmd]) => String(cmd).includes('--pull-dir'));
+    expect(call).toBeDefined();
+    return String(call![0]);
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     savedEnv = { ...process.env };
@@ -775,18 +788,28 @@ describe('PyPTO.ExecuteRemoteCommand handler', () => {
   });
 
   it('executes sync command and reports success', async () => {
-    mockExec.mockImplementation((_cmd: string, _opts: unknown, cb: (error: null, stdout: string, stderr: string) => void) => {
-      cb(null, 'done ', ' ');
-    });
+    mockRemoteTool('--language <LANG>');
     createRegisterCommand();
 
     await getRemoteHandler()();
 
     expect(mockExec).toHaveBeenCalledWith(
-      expect.stringContaining("--pull-dir '/test/ws,/home/tester/.pypto'"),
+      expect.stringContaining("--pull-dir '/test/ws,/home/tester/.pypto' --language 'en'"),
       expect.objectContaining({ timeout: 300000 }),
       expect.any(Function),
     );
+    expect(window.showInformationMessage).toHaveBeenCalledWith('pypto.remoteTool.execSuccess');
+  });
+
+  it('omits --language when remote_tool.sh does not support it', async () => {
+    mockRemoteTool('-C, --command <CMD>');
+    createRegisterCommand();
+
+    await getRemoteHandler()();
+
+    const command = getSyncCommand();
+    expect(command).toMatch(/--pull-dir '\/test\/ws,\/home\/tester\/\.pypto'$/);
+    expect(command).not.toContain('--language');
     expect(window.showInformationMessage).toHaveBeenCalledWith('pypto.remoteTool.execSuccess');
   });
 

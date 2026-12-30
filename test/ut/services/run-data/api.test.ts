@@ -60,6 +60,27 @@ vi.mock('child_process', () => ({
   exec: (...args: any[]) => mockExec(...args),
 }));
 
+const EXEC_HELP_WITH_LANGUAGE = 'exec选项:\n  -C, --command <CMD>  在远端NPU上执行的命令\n  --language <LANG>  输出语言\n';
+const EXEC_HELP_WITHOUT_LANGUAGE = 'exec选项:\n  -C, --command <CMD>  在远端NPU上执行的命令\n';
+
+/** 模拟 remote_tool.sh：exec -h 输出 execHelp，同步命令（含 --pull-dir）回调 onSync，其余调用成功 */
+function mockRemoteToolExec(onSync?: () => void, execHelp: string = EXEC_HELP_WITH_LANGUAGE) {
+  mockExec.mockImplementation((cmd: string, ...rest: any[]) => {
+    const cb = rest[rest.length - 1];
+    if (typeof cb !== 'function') {
+      return;
+    }
+    if (cmd === 'remote_tool.sh exec -h') {
+      cb(null, execHelp, '');
+      return;
+    }
+    if (String(cmd).includes('--pull-dir')) {
+      onSync?.();
+    }
+    cb(null, '', '');
+  });
+}
+
 import { getRunDataList, fetchRunDataDetail, getRunDataBySwimlaneGraphPath, deleteRunData, syncRunDataFiles } from '../../../../src/services/run-data/api';
 
 describe('run-data/api', () => {
@@ -154,6 +175,35 @@ describe('run-data/api', () => {
       expect(mockExec).not.toHaveBeenCalled();
       expect(mockRunDataService.refreshOutputRecord).not.toHaveBeenCalled();
     });
+
+    it('passes --language following the IDE language when syncing the remote cache on linux refresh', async () => {
+      mockPlatform.mockReturnValue('linux');
+      mockQueryResult.exec.mockResolvedValue([]);
+      vi.stubEnv('PYPTO_HOME', '/home/tester');
+      mockRemoteToolExec();
+
+      await getRunDataList({ page: 1, forceReloadFromFiles: true });
+
+      vi.unstubAllEnvs();
+      const syncCommands = mockExec.mock.calls.filter(([cmd]: [string]) => String(cmd).includes('--pull-dir'));
+      expect(syncCommands).toHaveLength(1);
+      expect(syncCommands[0][0]).toContain("--pull-dir '/home/tester/.pypto' --language 'en'");
+    });
+
+    it('omits --language when remote_tool.sh does not support it', async () => {
+      mockPlatform.mockReturnValue('linux');
+      mockQueryResult.exec.mockResolvedValue([]);
+      vi.stubEnv('PYPTO_HOME', '/home/tester');
+      mockRemoteToolExec(undefined, EXEC_HELP_WITHOUT_LANGUAGE);
+
+      await getRunDataList({ page: 1, forceReloadFromFiles: true });
+
+      vi.unstubAllEnvs();
+      const syncCommands = mockExec.mock.calls.filter(([cmd]: [string]) => String(cmd).includes('--pull-dir'));
+      expect(syncCommands).toHaveLength(1);
+      expect(syncCommands[0][0]).toMatch(/--pull-dir '\/home\/tester\/\.pypto'$/);
+      expect(syncCommands[0][0]).not.toContain('--language');
+    });
   });
 
   describe('fetchRunDataDetail', () => {
@@ -213,12 +263,8 @@ describe('run-data/api', () => {
       let filesPresent = false;
       mockExistsSync.mockImplementation((p: string) => String(p).endsWith('rundata.json') || filesPresent);
       mockReadFileSync.mockReturnValue(JSON.stringify({ sourceFilePath: '/test/run-sync/source.json' }));
-      mockExec.mockImplementation((cmd: string, ...rest: any[]) => {
-        if (String(cmd).includes('remote_tool.sh exec')) {
-          filesPresent = true;
-        }
-        const cb = rest[rest.length - 1];
-        if (typeof cb === 'function') cb(null, '', '');
+      mockRemoteToolExec(() => {
+        filesPresent = true;
       });
       const mockRecord = { title: 'run1' };
       const refreshedRecord = { title: 'run1', sourceFilePath: '/test/run-sync/source.json' };
@@ -361,12 +407,8 @@ describe('run-data/api', () => {
       let filesPresent = false;
       mockExistsSync.mockImplementation((p: string) => String(p).endsWith('rundata.json') || filesPresent);
       mockReadFileSync.mockReturnValue(JSON.stringify({ sourceFilePath: '/test/source.json' }));
-      mockExec.mockImplementation((cmd: string, ...rest: any[]) => {
-        if (String(cmd).includes('remote_tool.sh exec')) {
-          filesPresent = true;
-        }
-        const cb = rest[rest.length - 1];
-        if (typeof cb === 'function') cb(null, '', '');
+      mockRemoteToolExec(() => {
+        filesPresent = true;
       });
       const vscode = await import('vscode');
 
@@ -375,7 +417,29 @@ describe('run-data/api', () => {
       const syncCommands = mockExec.mock.calls.filter(([cmd]: [string]) => String(cmd).includes('--pull-dir'));
       expect(syncCommands).toHaveLength(1);
       expect(syncCommands[0][0]).toContain('/test/source.json');
+      expect(syncCommands[0][0]).toContain("--language 'en'");
       expect(vscode.window.showInformationMessage).toHaveBeenCalled();
+      expect(result).toEqual({ allSynced: true });
+    });
+
+    it('omits --language when remote_tool.sh does not support it', async () => {
+      mockPlatform.mockReturnValue('linux');
+      let filesPresent = false;
+      mockExistsSync.mockImplementation((p: string) => String(p).endsWith('rundata.json') || filesPresent);
+      mockReadFileSync.mockReturnValue(JSON.stringify({ sourceFilePath: '/test/source.json' }));
+      mockRemoteToolExec(
+        () => {
+          filesPresent = true;
+        },
+        EXEC_HELP_WITHOUT_LANGUAGE,
+      );
+
+      const result = await syncRunDataFiles('/test/rundata.json');
+
+      const syncCommands = mockExec.mock.calls.filter(([cmd]: [string]) => String(cmd).includes('--pull-dir'));
+      expect(syncCommands).toHaveLength(1);
+      expect(syncCommands[0][0]).toContain("--pull-dir '/test/source.json'");
+      expect(syncCommands[0][0]).not.toContain('--language');
       expect(result).toEqual({ allSynced: true });
     });
 
@@ -401,12 +465,8 @@ describe('run-data/api', () => {
         return String(p).endsWith('a.json') && fileASynced;
       });
       mockReadFileSync.mockReturnValue(JSON.stringify({ sourceFilePath: '/test/a.json', controlFlowFilePath: '/test/b.json' }));
-      mockExec.mockImplementation((cmd: string, ...rest: any[]) => {
-        if (String(cmd).includes('remote_tool.sh exec')) {
-          fileASynced = true;
-        }
-        const cb = rest[rest.length - 1];
-        if (typeof cb === 'function') cb(null, '', '');
+      mockRemoteToolExec(() => {
+        fileASynced = true;
       });
       const vscode = await import('vscode');
 

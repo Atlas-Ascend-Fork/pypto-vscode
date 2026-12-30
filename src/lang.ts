@@ -13,7 +13,9 @@
  * limitations under the License.
 
  */
+import { exec } from 'child_process';
 import { env } from 'vscode';
+import { quoteShellArg } from './utils/shell';
 
 const LangMap = {
   en: 'en',
@@ -22,4 +24,21 @@ const LangMap = {
 
 export function getIDELang() {
   return LangMap[env.language] ?? 'zh';
+}
+
+/** 探测 remote_tool.sh exec 是否支持 --language 选项；旧版本脚本无此选项，探测失败或帮助中未列出均视为不支持 */
+export function supportsRemoteToolLanguage(): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    exec('remote_tool.sh exec -h', { encoding: 'utf8', timeout: 5000 }, (error, stdout, stderr) => {
+      resolve(!error && `${stdout}${stderr}`.includes('--language'));
+    });
+  });
+}
+
+/** remote_tool.sh 的 --language 参数，使脚本输出跟随当前 IDE 语言；脚本不支持该参数时返回空串 */
+export async function getRemoteToolLanguageArg(): Promise<string> {
+  if (!(await supportsRemoteToolLanguage())) {
+    return '';
+  }
+  return `--language ${quoteShellArg(getIDELang())}`;
 }

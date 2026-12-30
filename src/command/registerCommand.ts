@@ -17,6 +17,7 @@ import { t as _ } from 'i18next';
 
 import { readFirstNLines } from '../utils/file-system';
 import { quoteShellArg } from '../utils/shell';
+import { getRemoteToolLanguageArg } from '../lang';
 import { useView } from '../view';
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -212,7 +213,14 @@ export class RegisterCommand {
 
       const pullDir = `${workspace},${userHome}/.pypto`;
       const mkdirPaths = [workspace, `${userHome}/.pypto`].map(quoteShellArg).join(' ');
-      const execCommand = `remote_tool.sh exec --command ${quoteShellArg(`mkdir -p ${mkdirPaths}`)} --pull-dir ${quoteShellArg(pullDir)}`;
+      const execCommand = [
+        'remote_tool.sh exec',
+        `--command ${quoteShellArg(`mkdir -p ${mkdirPaths}`)}`,
+        `--pull-dir ${quoteShellArg(pullDir)}`,
+        await getRemoteToolLanguageArg(),
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       const result = await new Promise<{ success: boolean; stdout: string; stderr: string; exitCode: number }>(
         (resolve) => {

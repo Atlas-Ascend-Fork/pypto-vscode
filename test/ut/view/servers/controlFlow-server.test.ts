@@ -76,6 +76,13 @@ function createServer() {
 
 let savedEnv: NodeJS.ProcessEnv;
 
+/** 模拟 remote_tool.sh：exec -h 输出 execHelp，其余调用成功 */
+function mockRemoteTool(execHelp: string) {
+  mockExec.mockImplementation((cmd: string, _opts: unknown, cb: (error: null, stdout: string, stderr: string) => void) => {
+    cb(null, cmd === 'remote_tool.sh exec -h' ? execHelp : 'done ', ' ');
+  });
+}
+
 describe('ControlFlowViewServer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -200,14 +207,33 @@ describe('ControlFlowViewServer', () => {
     it('executes command and reports success', async () => {
       (workspace as { workspaceFolders?: unknown }).workspaceFolders = [{ uri: { fsPath: '/test/ws' } }];
       process.env.PYPTO_HOME = '/home/tester';
-      mockExec.mockImplementation((cmd: string, _opts: unknown, cb: (error: null, stdout: string, stderr: string) => void) => {
-        cb(null, 'done ', ' ');
-      });
+      mockRemoteTool('--language <LANG>');
       const server = createServer();
 
       const result = await server.executeRemoteCommand();
 
       expect(result).toEqual({ success: true, stdout: 'done', stderr: '', exitCode: 0 });
+      expect(mockExec).toHaveBeenCalledWith(
+        expect.stringContaining("--pull-dir '/test/ws,/home/tester/.pypto' --language 'en'"),
+        expect.objectContaining({ timeout: 300000 }),
+        expect.any(Function),
+      );
+      expect(window.showInformationMessage).toHaveBeenCalledWith('pypto.remoteTool.execSuccess');
+    });
+
+    it('omits --language when remote_tool.sh does not support it', async () => {
+      (workspace as { workspaceFolders?: unknown }).workspaceFolders = [{ uri: { fsPath: '/test/ws' } }];
+      process.env.PYPTO_HOME = '/home/tester';
+      mockRemoteTool('-C, --command <CMD>');
+      const server = createServer();
+
+      const result = await server.executeRemoteCommand();
+
+      expect(result).toEqual({ success: true, stdout: 'done', stderr: '', exitCode: 0 });
+      const syncCall = mockExec.mock.calls.find(([cmd]) => String(cmd).includes('--pull-dir'));
+      expect(syncCall).toBeDefined();
+      expect(String(syncCall![0])).toMatch(/--pull-dir '\/test\/ws,\/home\/tester\/\.pypto'$/);
+      expect(String(syncCall![0])).not.toContain('--language');
       expect(window.showInformationMessage).toHaveBeenCalledWith('pypto.remoteTool.execSuccess');
     });
 

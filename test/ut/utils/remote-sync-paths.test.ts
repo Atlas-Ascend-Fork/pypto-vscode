@@ -49,6 +49,9 @@ import { RegisterCommand } from '../../../src/command/registerCommand';
 import { ControlFlowViewServer } from '../../../src/view/servers/controlFlow-server';
 import { getRunDataList, syncRunDataFiles } from '../../../src/services/run-data/api';
 
+const EXEC_HELP_WITH_LANGUAGE = 'exec选项:\n  --language <LANG>  输出语言\n';
+const EXEC_HELP_WITHOUT_LANGUAGE = 'exec选项:\n  -C, --command <CMD>  在远端NPU上执行的命令\n';
+
 describe.runIf(process.platform === 'linux')('remote sync paths through local and remote POSIX shells', () => {
   let directory: string;
   let argsFile: string;
@@ -63,12 +66,16 @@ describe.runIf(process.platform === 'linux')('remote sync paths through local an
     fs.mkdirSync(bin);
     fs.mkdirSync(remoteCwd);
     // The transport fixture executes --command with a real shell and records the received arguments.
+    // exec -h prints PYPTO_TEST_TOOL_HELP so the plugin can probe whether --language is supported.
     const tool = path.join(bin, 'remote_tool.sh');
     fs.writeFileSync(tool, `#!${process.execPath}
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
-if (args[0] === '-h') process.exit(0);
+if (args[0] === '-h' || (args[0] === 'exec' && args[1] === '-h')) {
+  process.stdout.write(process.env.PYPTO_TEST_TOOL_HELP);
+  process.exit(0);
+}
 fs.writeFileSync(process.env.PYPTO_TEST_ARGS_FILE, JSON.stringify(args));
 const result = spawnSync('/bin/sh', ['-c', args[args.indexOf('--command') + 1]], {
   cwd: process.env.PYPTO_TEST_REMOTE_CWD, encoding: 'utf8',
@@ -83,6 +90,7 @@ for (const target of args[args.indexOf('--pull-dir') + 1].split(',')) {
 `);
     fs.chmodSync(tool, 0o755);
     vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
+    vi.stubEnv('PYPTO_TEST_TOOL_HELP', EXEC_HELP_WITH_LANGUAGE);
     vi.stubEnv('PYPTO_TEST_ARGS_FILE', argsFile);
     vi.stubEnv('PYPTO_TEST_REMOTE_CWD', remoteCwd);
     savedWorkspace = workspace.workspaceFolders;
@@ -94,11 +102,12 @@ for (const target of args[args.indexOf('--pull-dir') + 1].split(',')) {
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  function expectSync(pullPaths: string[], mkdirPaths: string[], noSync = false) {
+  function expectSync(pullPaths: string[], mkdirPaths: string[], noSync = false, languageArgs: string[] = ['--language', 'en']) {
     const args: string[] = JSON.parse(fs.readFileSync(argsFile, 'utf8'));
     expect(args).toEqual([
       'exec', ...(noSync ? ['--no-sync'] : []),
       '--command', expect.any(String), '--pull-dir', pullPaths.join(','),
+      ...languageArgs,
     ]);
     for (const target of mkdirPaths) {
       expect(fs.statSync(target).isDirectory()).toBe(true);
@@ -161,5 +170,19 @@ for (const target of args[args.indexOf('--pull-dir') + 1].split(',')) {
     expectSync([source, flow], [path.dirname(source), path.dirname(flow)], true);
     expect(fs.readFileSync(source, 'utf8')).toBe('{}');
     expect(fs.readFileSync(flow, 'utf8')).toBe('{}');
+  });
+
+  it('omits --language when remote_tool.sh does not list it in exec help', async () => {
+    vi.stubEnv('PYPTO_TEST_TOOL_HELP', EXEC_HELP_WITHOUT_LANGUAGE);
+    const workspacePath = path.join(directory, 'workspace-legacy-tool');
+    const userHome = path.join(directory, 'home-legacy-tool');
+    workspace.workspaceFolders = [{ uri: { fsPath: workspacePath } }];
+    vi.stubEnv('PYPTO_HOME', userHome);
+    new RegisterCommand({ subscriptions: [] } as any).getCommands();
+    const handler = vi.mocked(commands.registerCommand).mock.calls.find(([id]) => id === 'PyPTO.ExecuteRemoteCommand')![1];
+
+    await handler();
+
+    expectSync([workspacePath, `${userHome}/.pypto`], [workspacePath, `${userHome}/.pypto`], false, []);
   });
 });
