@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockConfigService = {
   scanDirectory: vi.fn(),
   onDidUpdateConfigData: vi.fn(),
+  getConfigData: vi.fn(() => ({ status: 'completed', files: [] })),
 };
 
 vi.mock(import('../../../../src/services'), () => ({
@@ -65,6 +66,7 @@ function createServer() {
 describe('SidebarViewServer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockConfigService.getConfigData.mockReturnValue({ status: 'completed', files: [] });
   });
 
   it('can be instantiated', () => {
@@ -79,6 +81,20 @@ describe('SidebarViewServer', () => {
     server.refreshConfigList();
 
     expect(mockConfigService.scanDirectory).toHaveBeenCalledTimes(1);
+  });
+
+  it('created triggers the first scan when the config service has not scanned yet', () => {
+    mockConfigService.getConfigData.mockReturnValue({ status: 'idle', files: [] });
+
+    createServer();
+
+    expect(mockConfigService.scanDirectory).toHaveBeenCalledTimes(1);
+  });
+
+  it('created keeps cached results when a scan has already completed', () => {
+    createServer();
+
+    expect(mockConfigService.scanDirectory).not.toHaveBeenCalled();
   });
 
   it('updates refs on scanning status change', () => {

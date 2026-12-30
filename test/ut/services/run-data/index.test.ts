@@ -128,9 +128,9 @@ describe('run-data/index', () => {
       service.dispose();
     });
 
-    it('should call scanDirectory on construction', () => {
+    it('should not scan on construction', () => {
       const service = new RunDataService();
-      expect(mockReadRunDataList).toHaveBeenCalled();
+      expect(mockReadRunDataList).not.toHaveBeenCalled();
       service.dispose();
     });
 
@@ -372,6 +372,7 @@ describe('run-data/index', () => {
         mockReadRunData.mockResolvedValue({ title: 'run1', hasOpeCheck: false, hasTaskCheck: false });
 
         const service = new RunDataService();
+        service.scanDirectory();
         await vi.waitFor(() => expect(lastResolverCallback).toBeDefined());
 
         const result = await lastResolverCallback!({ dirname: 'run1', executeTime: '2024-07-01' });
@@ -390,6 +391,7 @@ describe('run-data/index', () => {
         mockReadRunData.mockResolvedValue({ title: 'old1', hasOpeCheck: false, hasTaskCheck: false });
 
         const service = new RunDataService();
+        service.scanDirectory();
         await vi.advanceTimersByTimeAsync(0);
         expect(lastResolverCallback).toBeDefined();
 
@@ -420,6 +422,7 @@ describe('run-data/index', () => {
         mockReadRunData.mockResolvedValueOnce({ title: 'fresh1', hasOpeCheck: false, hasTaskCheck: false }).mockResolvedValueOnce(null);
 
         const service = new RunDataService();
+        service.scanDirectory();
         await vi.advanceTimersByTimeAsync(0);
 
         await lastResolverCallback!({ dirname: 'd1', executeTime: '2024-01-01' });
@@ -446,6 +449,7 @@ describe('run-data/index', () => {
 
       it('waits via listResolver when available', async () => {
         const service = new RunDataService();
+        service.scanDirectory();
         await vi.waitFor(() => expect(service.listResolver).toBeDefined());
 
         await service.waitForScanning(5);

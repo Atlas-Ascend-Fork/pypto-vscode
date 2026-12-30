@@ -32,6 +32,10 @@ export class SidebarViewServer extends ViewServer<Apis, Refs> {
     this.configService = useService('configData');
     // 监听文件更新
     this.configService.onDidUpdateConfigData(({ status, files }) => this.handleUpdateConfigFiles({ status, files }));
+    // 打开侧边栏时若尚未扫描过，触发首次扫描；已扫描则沿用订阅时回调的缓存结果
+    if (this.configService.getConfigData().status === 'idle') {
+      this.configService.scanDirectory();
+    }
   }
 
   @viewApi()

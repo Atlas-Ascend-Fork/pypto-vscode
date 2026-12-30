@@ -70,7 +70,7 @@ export class RunDataService extends BasicService {
       this.scanDirectory();
     });
     this._disposables.push(this.store);
-    this.scanDirectory();
+    // 扫描由侧边栏请求运行记录列表（getRunDataList）和缓存清理触发
   }
 
   public query(): ReturnType<RunDataStore['query']> {

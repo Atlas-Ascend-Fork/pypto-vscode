@@ -154,6 +154,7 @@ describe('RunConfigLanguageFeaturesService', () => {
     vi.resetModules();
     const mod = await import('../../../../src/services/schema-config/run-config-language-features');
     service = new mod.RunConfigLanguageFeaturesService({ globalStorageUri: Uri.file('/globalStorage') } as any);
+    service.scanWorkspace();
   });
 
   afterEach(() => {
@@ -161,6 +162,7 @@ describe('RunConfigLanguageFeaturesService', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     (workspace as any).workspaceFolders = undefined;
+    (workspace as any).textDocuments = [];
   });
 
   it('exports expected constants', () => {
@@ -261,6 +263,44 @@ describe('RunConfigLanguageFeaturesService', () => {
 
     expect((service as any)._scanStatus).toBe('idle');
     expect((service as any)._isDisposed).toBe(true);
+  });
+
+  it('registers the sibling schema when a config file is opened, without scanning the workspace', async () => {
+    const onOpen = (vi.mocked(workspace.onDidOpenTextDocument).mock.calls.at(-1) as any[])[0];
+
+    onOpen({ uri: Uri.file('/ws/sub/tile_fwk_config.json') });
+    await vi.waitFor(() => expect((service as any)._configSchemaMap).toHaveLength(1));
+
+    const registered = jsonUpdate.mock.calls.at(-1)![1].filter((s: any) => s.name === PLUGIN_SCHEMA_NAME);
+    expect(registered.map((s: any) => s.fileMatch[0])).toEqual(['/ws/sub/tile_fwk_config.json']);
+    const scannedPaths = vi.mocked(workspace.fs.readDirectory).mock.calls.map(([uri]) => uri.fsPath);
+    expect(scannedPaths.filter((p) => p.startsWith('/ws'))).toEqual([]);
+  });
+
+  it('ignores other files and config files without a sibling schema, and registers each file once', async () => {
+    const onOpen = (vi.mocked(workspace.onDidOpenTextDocument).mock.calls.at(-1) as any[])[0];
+
+    onOpen({ uri: Uri.file('/ws/sub/other.json') });
+    onOpen({ uri: Uri.file('/ws/node_modules/tile_fwk_config.json') });
+    await Promise.resolve();
+    expect((service as any)._configSchemaMap).toHaveLength(0);
+
+    onOpen({ uri: Uri.file('/ws/tile_fwk_config.json') });
+    await vi.waitFor(() => expect((service as any)._configSchemaMap).toHaveLength(1));
+    onOpen({ uri: Uri.file('/ws/tile_fwk_config.json') });
+    await Promise.resolve();
+
+    expect(jsonUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('registers config files that are already open when the service starts', async () => {
+    vi.mocked(workspace.getWorkspaceFolder).mockReturnValue({ uri: Uri.file('/ws'), name: 'ws', index: 0 } as any);
+    (workspace as any).textDocuments = [{ uri: Uri.file('/ws/sub/tile_fwk_config.json') }];
+
+    service.registerOpenedConfigDocuments();
+
+    await vi.waitFor(() => expect((service as any)._configSchemaMap).toHaveLength(1));
+    expect((service as any)._configSchemaMap[0].workspaceName).toBe('ws');
   });
 
   describe('transformSchema', () => {

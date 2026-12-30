@@ -14,6 +14,7 @@
  */
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
+import * as path from 'path';
 import { BasicService } from '../basic-service';
 
 // 常量定义
@@ -65,8 +66,10 @@ export class RunConfigLanguageFeaturesService extends BasicService {
   constructor(context: vscode.ExtensionContext) {
     super('language-features');
     this._context = context;
-    this.scanWorkspace();
+    // 全量扫描由工作区文件夹变化（handleWorkspaceFolderChange）触发，文件增删改走增量处理；
+    // 编辑器打开配置文件时只检查其所在目录的 Schema 并注册
     this.registerWorkspaceListeners();
+    this.registerOpenedConfigDocuments();
   }
 
   // 扫描工作区 - 防抖处理，默认300ms延迟
@@ -607,8 +610,38 @@ export class RunConfigLanguageFeaturesService extends BasicService {
     // 4. 文件/文件夹重命名监听
     const fileRenameListener = vscode.workspace.onDidRenameFiles((e) => this.handleFileRename(e));
 
+    // 5. 编辑器打开配置文件监听：只检查该文件所在目录的 Schema 并注册
+    const configOpenListener = vscode.workspace.onDidOpenTextDocument((document) => this.handleConfigDocumentOpened(document));
+
     // 所有监听器加入销毁队列
-    this._disposables.push(workspaceFolderListener, fileCreateListener, fileDeleteListener, fileRenameListener);
+    this._disposables.push(workspaceFolderListener, fileCreateListener, fileDeleteListener, fileRenameListener, configOpenListener);
+  }
+
+  /**
+   * 为启动时已恢复打开的配置文件补注册；此类文件不会触发 onDidOpenTextDocument
+   */
+  public registerOpenedConfigDocuments(): void {
+    for (const document of vscode.workspace.textDocuments) {
+      this.handleConfigDocumentOpened(document);
+    }
+  }
+
+  // 编辑器打开配置文件时，仅检查其所在目录的同级 Schema 并注册，不扫描整个工作区
+  private handleConfigDocumentOpened(document: vscode.TextDocument): void {
+    if (this._isDisposed || document.uri.scheme !== 'file' || path.basename(document.uri.path) !== TARGET_CONFIG_FILE) {
+      return;
+    }
+    this.registerConfigInDirectory(document.uri);
+  }
+
+  private async registerConfigInDirectory(configUri: vscode.Uri): Promise<void> {
+    // 本会话已注册过的文件不重复转换与注册
+    if (this._configSchemaMap.some((item) => item.configUri.path === configUri.path)) {
+      return;
+    }
+    const dirUri = vscode.Uri.joinPath(configUri, '..');
+    const workspaceName = vscode.workspace.getWorkspaceFolder(configUri)?.name ?? '';
+    await this.tryRegisterConfigSchema(configUri, dirUri, workspaceName);
   }
 
   // 校验文件/目录是否存在

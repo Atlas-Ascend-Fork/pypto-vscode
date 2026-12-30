@@ -40,7 +40,7 @@ export class ConfigDataService extends BasicService {
     super('configData');
     // 只注册统一事件发射器到销毁列表
     this._disposables.push(this._onDidUpdateConfigData);
-    this.scanDirectory();
+    // 首次扫描由打开侧边栏（SidebarViewServer）等入口触发
   }
 
   /**
