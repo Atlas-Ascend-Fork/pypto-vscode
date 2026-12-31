@@ -1,14 +1,14 @@
 # PyPTO Toolkit 插件版本变更说明
 
-## [2.1.4-alpha2] - 2026.11.24
+简体中文 | [English](https://gitcode.com/cann/pypto-vscode/blob/master/CHANGELOG_en.md)
+
+## [2.1.4] - 2026.12.31
 
 ### Fixed
-- 联动模式屏蔽度量和框选功能
 
-## [2.1.4-alpha1] - 2026.11.19
-
-### Fixed
 - 修复 msprof 泳道图进程排序问题
+- 移除插件激活时运行配置的扫描
+- 补充国际化适配
 
 ## [2.1.3] - 2026.11.16
 

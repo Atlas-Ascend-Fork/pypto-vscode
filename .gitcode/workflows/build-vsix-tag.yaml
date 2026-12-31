@@ -49,7 +49,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           STAMP=$(TZ=Asia/Shanghai date +%Y%m%d%H%M%S)
-          vsce package --readme-path README_en.md --out "pypto-toolkit-${VERSION}-${STAMP}.vsix"
+          vsce package --readme-path README_en.md --changelog-path CHANGELOG_en.md --out "pypto-toolkit-${VERSION}-${STAMP}.vsix"
 
       - name: Upload artifact
         uses: upload-artifact

@@ -1,14 +1,14 @@
 # PyPTO Toolkit Plugin Version Change Notes
 
-## [2.1.4-alpha2] - 2026.11.24
+English | [简体中文](https://gitcode.com/cann/pypto-vscode/blob/master/CHANGELOG.md)
+
+## [2.1.4] - 2026.12.31
 
 ### Fixed
-- Linked mode shielding metrics and box selection functionality
 
-## [2.1.4-alpha1] - 2026.11.19
-
-### Fixed
-- The msprof lane chart process sorting issue is resolved
+- Fixed the process sorting issue of msprof swimlane graphs
+- Removed the run-configuration scan triggered at extension activation
+- Improved internationalization support
 
 ## [2.1.3] - 2026.11.16
 
