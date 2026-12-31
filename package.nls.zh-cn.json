@@ -208,6 +208,7 @@
   "pypto.OpenSwimGraph": "PyPTO Toolkit: 打开泳道图",
   "pypto.remoteTool.linuxOnly": "远程命令执行仅支持 Linux 系统。",
   "pypto.remoteTool.notTargetEnv": "未找到 remote_tool.sh，请确认目标环境已正确配置。",
+  "PyPTOToolkit.remoteTool.channel": "PyPTO 文件同步",
   "pypto.remoteTool.envVarMissing": "缺少环境变量: {{vars}}",
   "pypto.remoteTool.execSuccess": "远程命令执行成功。",
   "pypto.remoteTool.execFailed": "远程命令执行失败（退出码: {{exitCode}}）: {{stderr}}",

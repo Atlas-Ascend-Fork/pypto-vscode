@@ -30,6 +30,7 @@ import { Util } from './util';
 import { clearAllStores, initStores } from './core/store';
 import { hismartliteEx } from './hismarliteEx';
 import { closeAllServices, serviceApis, startAllServices } from './services';
+import { disposeRemoteToolOutput } from './common/remote-tool-output';
 import { initView } from './view';
 import { loadMaterialColorUtilities } from './color-list';
 import { SidebarViewProvider } from './view/SidebarViewProvider';
@@ -205,6 +206,7 @@ async function initDB(context: ExtensionContext) {
 
 export async function deactivate() {
   closeAllServices();
+  disposeRemoteToolOutput();
 }
 
 /**

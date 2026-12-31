@@ -27,6 +27,7 @@ import * as os from 'os';
 import { exec } from 'child_process';
 import { SwimGraphMsgHandler } from '../handler/swimGraphMsgHandler';
 import { runFourColTest } from '../services/fourcol/test';
+import { execWithRemoteToolLog } from '../common/remote-tool-output';
 
 export class RegisterCommand {
   private context: ExtensionContext;
@@ -222,27 +223,7 @@ export class RegisterCommand {
         .filter(Boolean)
         .join(' ');
 
-      const result = await new Promise<{ success: boolean; stdout: string; stderr: string; exitCode: number }>(
-        (resolve) => {
-          exec(
-            execCommand,
-            {
-              encoding: 'utf8',
-              timeout: 300000,
-              maxBuffer: 1024 * 1024 * 10,
-            },
-            (error, stdout, stderr) => {
-              const exitCode = error ? (error as any).code ?? 1 : 0;
-              resolve({
-                success: !error,
-                stdout: (stdout as string).trim(),
-                stderr: (stderr as string).trim(),
-                exitCode: typeof exitCode === 'number' ? exitCode : 1,
-              });
-            },
-          );
-        },
-      );
+      const result = await execWithRemoteToolLog(execCommand);
 
       if (result.success) {
         vscode.window.showInformationMessage(_('pypto.remoteTool.execSuccess'));

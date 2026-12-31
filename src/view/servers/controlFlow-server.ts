@@ -24,6 +24,7 @@ import { IControlFlowViewServer, IControlFlowApis, IControlFlowRefs } from './vi
 import { getResDataSum, getPassInfoOfSinglePath, setCurAccuFilePath } from '../../common/accurancyAnylasis';
 import { quoteShellArg } from '../../utils/shell';
 import { getRemoteToolLanguageArg } from '../../lang';
+import { execWithRemoteToolLog } from '../../common/remote-tool-output';
 
 type Apis = IControlFlowApis;
 
@@ -101,27 +102,7 @@ export class ControlFlowViewServer extends ViewServer<Apis, Refs> implements ICo
         .filter(Boolean)
         .join(' ');
 
-      const result = await new Promise<{ success: boolean; stdout: string; stderr: string; exitCode: number }>(
-        (resolve) => {
-          exec(
-            execCommand,
-            {
-              encoding: 'utf8',
-              timeout: 300000,
-              maxBuffer: 1024 * 1024 * 10,
-            },
-            (error, stdout, stderr) => {
-              const exitCode = error ? (error as any).code ?? 1 : 0;
-              resolve({
-                success: !error,
-                stdout: (stdout as string).trim(),
-                stderr: (stderr as string).trim(),
-                exitCode: typeof exitCode === 'number' ? exitCode : 1,
-              });
-            },
-          );
-        },
-      );
+      const result = await execWithRemoteToolLog(execCommand);
 
       if (result.success) {
         vscode.window.showInformationMessage(t('pypto.remoteTool.execSuccess'));

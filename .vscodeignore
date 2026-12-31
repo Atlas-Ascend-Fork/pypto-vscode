@@ -103,3 +103,7 @@ node_modules/fsevents/**
 
 # typescript compiler lib (runtime not needed, only JsxEmit enum used via vite bundle)
 **/node_modules/typescript/lib/**
+
+# The README shown in the marketplace is generated from --readme-path README_en.md (always written as extension/readme.md in the vsix);
+# the Chinese README.md differs only in letter case and VSIX does not allow both, so it is excluded from packaging
+README.md

@@ -2,7 +2,7 @@
   "name": "pypto-toolkit",
   "displayName": "PyPTO Toolkit",
   "description": "PyPTO 效率提升插件",
-  "version": "2.1.4-alpha1",
+  "version": "2.1.4-alpha2",
   "license": "Apache-2.0",
   "icon": "media/images/logo.png",
   "engines": {
@@ -240,6 +240,7 @@
   },
   "scripts": {
     "vscode:prepublish": "node build/check-env.js && git lfs pull && npm run compile",
+    "package:vsix": "npx --yes @vscode/vsce package --readme-path README_en.md",
     "watch": "npm run clean && concurrently \"npm run dev:webview\" \"npm run watch:vscode\"",
     "watch:vscode": "tsc -p ./ --watch",
     "compile": "npm run clean && concurrently --kill-others-on-fail \"npm run build:webview\" \"npm run compile:vscode\"",

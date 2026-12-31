@@ -22,6 +22,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { quoteShellArg } from '../../utils/shell';
 import { getRemoteToolLanguageArg } from '../../lang';
+import { execWithRemoteToolLog } from '../../common/remote-tool-output';
 
 interface ExecResult {
   success: boolean;
@@ -70,16 +71,8 @@ async function executeRemoteCommand(execCommand: string, progressTitle: string):
       cancellable: false,
     },
     async () => {
-      return new Promise<ExecResult>((resolve) => {
-        exec(execCommand, { encoding: 'utf8', timeout: 300000, maxBuffer: 1024 * 1024 * 10 }, (error, _stdout, stderr) => {
-          const exitCode = error ? (error as any).code ?? 1 : 0;
-          resolve({
-            success: !error,
-            stderr: (stderr as string).trim(),
-            exitCode: typeof exitCode === 'number' ? exitCode : 1,
-          });
-        });
-      });
+      const { success, stderr, exitCode } = await execWithRemoteToolLog(execCommand);
+      return { success, stderr, exitCode };
     },
   );
 }
