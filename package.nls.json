@@ -248,6 +248,7 @@
   "PyPTOToolkit.welcome.runPython.workspaceRoot": "Workspace root directory",
   "PyPTOToolkit.welcome.runPython.copy.fail": "Failed to copy sample file",
   "PyPTOToolkit.welcome.runPython.copy.failTip": "Failed to copy sample file to workspace",
+  "pypto.agentTool.runResultLabel": "PyPTO Run Results",
   "PyPTOToolkit.welcome.notActivated": "The extension is not activated and the context cannot be obtained.",
   "PyPTOToolkit.welcome.pythonFileNotExist": "Python file does not exist: {{path}}",
   "PyPTOToolkit.welcome.runPython.noWorkspace": "No workspace is open; the sample will run in the extension's temporary directory.",

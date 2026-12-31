@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 import * as vscode from 'vscode';
+import { t } from 'i18next';
 
 import { getIDETheme } from '../theme';
 import { useRequestServer } from '../core/request-server';
@@ -37,7 +38,7 @@ function openRunResultPanel(): void {
         return;
     }
 
-    const panel = vscode.window.createWebviewPanel(RUN_RESULT_PANEL_TYPE, '运行结果', vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel(RUN_RESULT_PANEL_TYPE, t('pypto.agentTool.runResultLabel'), vscode.ViewColumn.Active, {
         enableScripts: true,
         retainContextWhenHidden: true,
     });
@@ -48,6 +49,8 @@ function openRunResultPanel(): void {
         _path: '',
         _uri: vscode.Uri.parse(''),
         _server: makeViewServerConfig(SidebarViewServer),
+        // 面板来源标记： SideBarTreeView 挂载时据此跳过"自动打开快速开始"，避免抢占当前工具页
+        _source: 'agentToolPanel',
     };
     panel.webview.html = getWebviewEntryCode(panel.webview, viewQuery);
 
@@ -84,7 +87,7 @@ export function registerAgentWindowTool(context: vscode.ExtensionContext): void 
         }),
         agentWindow.registerTool({
             id: TOOL_ID,
-            label: 'PyPTO 运行结果',
+            label: t('pypto.agentTool.runResultLabel'),
             icon: new vscode.ThemeIcon('rocket'),
             webviewViewType: RUN_RESULT_PANEL_TYPE,
             openCommand: OPEN_COMMAND,

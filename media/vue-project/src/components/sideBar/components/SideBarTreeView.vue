@@ -25,6 +25,11 @@
       <div class="refresh" :class="{ hidden: isExpanded }" @click="handleReload(true)">
         <d-icon name="refresh"></d-icon>
       </div>
+      <d-popover v-if="isAgentToolPanel" :content="t('sideBar.quickStart')" trigger="hover" :position="['left']">
+        <div class="quick-start" @click="openPyPTOWelcome({ source: 'agentToolPanel' })">
+          <d-icon name="global-guide"></d-icon>
+        </div>
+      </d-popover>
       <div :class="{ hidden: isExpanded }" class="flex1"></div>
       <d-popover :content="$t('sideBar.batchDelete')" trigger="hover" :position="['left']" >
         <div class="batch-delete-icon" :class="{ hidden: isExpanded, active: isBatchDelete }" @click="changeBatchDeleteCheck">
@@ -139,6 +144,7 @@ import SideBarSearch from './SideBarSearch.vue';
 import LoadMoreTrigger from '../../util/LoadMoreTrigger.vue';
 import { openPyPTOWelcome } from '@/apis/opener';
 import { getWelcomeState } from '@/apis/welcome';
+import { getQuery } from '@/core/query';
 
 type OutputRecords = Awaited<ReturnType<typeof getRunDataList>>['data'];
 
@@ -149,6 +155,7 @@ const { t } = useI18n();
 const { updateKeyword, textToHighlightHtml } = useSearchingHighlight();
 
 const isExpanded = ref(false);
+const isAgentToolPanel = ref(false);
 const emit = defineEmits<{ (e: 'tree-expand', value: boolean) }>();
 function treeExpand() {
   isExpanded.value = !isExpanded.value;
@@ -322,11 +329,16 @@ async function lazyLoad(parentNode: DevUITreeNode, callback: (response: { treeIt
 
 onMounted(async () => {
   getOutputs(1);
-  const isOpenWith = await getWelcomeState({
-    key: 'guideSteps-isOpenWithPyPto',
-  });
-  if (isOpenWith !== false) {
-    openPyPTOWelcome();
+  // agentWindow 工具面板来源时不自动打开快速开始，避免在编辑区打开页面导致当前工具被切走
+  const { _source } = await getQuery();
+  isAgentToolPanel.value = _source === 'agentToolPanel';
+  if (!isAgentToolPanel.value) {
+    const isOpenWith = await getWelcomeState({
+      key: 'guideSteps-isOpenWithPyPto',
+    });
+    if (isOpenWith !== false) {
+      openPyPTOWelcome();
+    }
   }
 
   // 禁用原生右键菜单
@@ -537,6 +549,24 @@ watch(sortOption, () => {
     }
   }
   .refresh {
+    width: 28px;
+    height: 28px;
+    padding: 7px;
+    font-size: 14px;
+    cursor: pointer;
+
+    &:hover {
+      :deep(*) {
+        color: var(--devui-link-text);
+      }
+    }
+
+    :deep(*) {
+      color: var(--pto-font-color-title);
+    }
+  }
+  
+  .quick-start {
     width: 28px;
     height: 28px;
     padding: 7px;

@@ -248,6 +248,7 @@
   "PyPTOToolkit.welcome.runPython.workspaceRoot": "工作区根目录",
   "PyPTOToolkit.welcome.runPython.copy.fail": "复制样例文件失败",
   "PyPTOToolkit.welcome.runPython.copy.failTip": "复制样例文件到工作区失败",
+  "pypto.agentTool.runResultLabel": "PyPTO 运行结果",
   "PyPTOToolkit.welcome.notActivated": "插件未激活，无法获取上下文！",
   "PyPTOToolkit.welcome.pythonFileNotExist": "Python文件不存在：{{path}}",
   "PyPTOToolkit.welcome.runPython.noWorkspace": "未打开工作区，示例将在插件临时目录中运行",

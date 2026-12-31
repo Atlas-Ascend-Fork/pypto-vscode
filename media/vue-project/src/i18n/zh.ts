@@ -402,6 +402,7 @@ export default {
         deleteSuccess: '删除成功',
         deleteFailed: '删除失败',
         openOpCheck: '打开OpCheck',
+        quickStart: '快速开始',
         config: {
             configTitle: '运行配置',
             viewSchemaFile: '查看Schema文件',

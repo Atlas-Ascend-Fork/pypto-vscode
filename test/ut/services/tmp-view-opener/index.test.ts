@@ -339,12 +339,31 @@ describe('tmp-view-opener', () => {
   });
 
   describe('openPyPTOWelcome', () => {
-    it('should open welcome view', async () => {
+    it('should open welcome view without source', async () => {
       await openPyPTOWelcome();
 
       expect(mockEditorView.open).toHaveBeenCalledWith(
         'welcome',
-        expect.any(Object)
+        expect.any(Object),
+        expect.objectContaining({
+          query: expect.objectContaining({
+            _source: undefined,
+          }),
+        })
+      );
+    });
+
+    it('should pass source into query when opened from agent tool panel', async () => {
+      await openPyPTOWelcome({ source: 'agentToolPanel' });
+
+      expect(mockEditorView.open).toHaveBeenCalledWith(
+        'welcome',
+        expect.any(Object),
+        expect.objectContaining({
+          query: expect.objectContaining({
+            _source: 'agentToolPanel',
+          }),
+        })
       );
     });
   });

@@ -135,10 +135,11 @@ export async function openPtoConfig(params: { configPath: string; pathName: stri
 
 /**
  * 打开欢迎页面
+ * @param params.source 打开来源，agentWindow 工具面板传入 'agentToolPanel'，欢迎页据此隐藏"启动时显示快速开始页"勾选框
  */
-export async function openPyPTOWelcome() {
+export async function openPyPTOWelcome(params?: { source?: string }) {
   const uri = vscode.Uri.file('openPyPTOWelcome');
-  useView().editorView.open('welcome', uri);
+  useView().editorView.open('welcome', uri, { query: { _source: params?.source } });
 }
 
 /**

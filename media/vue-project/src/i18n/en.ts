@@ -401,6 +401,7 @@ export default {
         deleteSuccess: "Deleted successfully",
         deleteFailed: "Deletion failed",
         openOpCheck: 'Open OpCheck',
+        quickStart: 'Quick Start',
         config: {
             configTitle: 'Run configuration',
             viewSchemaFile: 'View schema file',

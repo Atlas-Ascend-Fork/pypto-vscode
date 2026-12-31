@@ -117,8 +117,8 @@
               <button v-if="!isAllChecked" class="action-btn next-btn" @click="closeWelcomPage">
                 {{ t('welcome.startExperience') }}
               </button>
-              <d-checkbox :label="t('welcome.showGuideOnStartup')" class="open-page-checkbox" :isShowTitle="false"
-                v-model="isOpenWithPyPto" />
+              <d-checkbox v-if="!isFromAgentToolPanel" :label="t('welcome.showGuideOnStartup')" class="open-page-checkbox"
+                :isShowTitle="false" v-model="isOpenWithPyPto" />
             </div>
           </div>
         </div>
@@ -161,6 +161,7 @@
 import { openControlFlow, openThreeColumnGraph } from '@/apis/opener';
 import { getInitPythonProject, getPluginVersion, getProgramPath, getThreeColumnSamplePath, getUserRunRoot, getWelcomeState, isLinuxEnvironment, reductionResultsStep, reductionTreeColumnStep, updateWelcomeState } from '@/apis/welcome';
 import { useViewServer } from '@/core/use-view-server';
+import { getQuery } from '@/core/query';
 import { WelcomeViewServer } from 'ext:/view/servers/welcom-server';
 import { ref, computed, watch, onMounted, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -262,6 +263,7 @@ const steps = ref<GuideStep[]>([]);
 const activeStepId = ref<string>('');
 const expandedStepId = ref<string>('');
 const isOpenWithPyPto = ref(true)
+const isFromAgentToolPanel = ref(false)
 const pluginVersion = ref('2.0.0')
 
 // 4. 计算属性
@@ -409,6 +411,9 @@ const initSteps = async () => {
 };
 onMounted(async () => {
   initSteps();
+  // agentWindow 工具面板来源时隐藏"启动时显示快速开始页"勾选框（该场景不会自动打开）
+  const { _source } = await getQuery();
+  isFromAgentToolPanel.value = _source === 'agentToolPanel';
   // 初始化后检查是否需要启动轮播
   if (activeStepId.value === 'step2') {
     startCarousel();

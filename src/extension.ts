@@ -51,9 +51,6 @@ export let sampleManager: SampleManager;
 export async function activate(context: ExtensionContext) {
   extensionContext = context;
 
-  // CodeAgent 桌面版工具按钮注册前置，避免后续初始化异常导致注册不执行
-  registerAgentWindowTool(context);
-
   const resources = {
     en: {
       translation: translationEN,
@@ -63,11 +60,14 @@ export async function activate(context: ExtensionContext) {
     },
   };
   // 1. 初始化
-  i18next.init({
+  await i18next.init({
     resources,
     fallbackLng: env.language,
     interpolation: { escapeValue: false },
   });
+
+  // CodeAgent 桌面版工具按钮注册前置，避免后续初始化异常导致注册不执行
+  registerAgentWindowTool(context);
 
   // 旧版本检查
   const delay = 5000;

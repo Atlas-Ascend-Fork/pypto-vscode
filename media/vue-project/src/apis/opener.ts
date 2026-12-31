@@ -68,9 +68,10 @@ export function openPtoConfig(params: { configPath: string; pathName: string; is
 
 /**
  * 打开欢迎页面
+ * @param params.source 打开来源，agentWindow 工具面板传入 'agentToolPanel'
  */
-export function openPyPTOWelcome() {
-  return request.post(`${OPENER_PREFIX}/openPyPTOWelcome`, null);
+export function openPyPTOWelcome(params?: { source?: string }) {
+  return request.post(`${OPENER_PREFIX}/openPyPTOWelcome`, params ?? null);
 }
 
 /**
