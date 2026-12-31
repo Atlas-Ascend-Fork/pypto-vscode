@@ -1,6 +1,6 @@
 # 贡献文档
 
-欢迎参与PyPTO文档贡献，符合要求的文档将会在[PyPTO Toolkit文档中心](https://pypto-tools.gitcode.com)中呈现。
+欢迎参与PyPTO文档贡献，符合要求的文档将会在[PyPTO Toolkit工具](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html)中呈现。
 
 本项目支持Markdown格式的内容贡献，对应地可创建`.md`为后缀的文档或修改已存在的文档。
 
@@ -10,7 +10,7 @@
 
 ### 更新文档
 
-如果您需要更新现有文档，可点击 [PyPTO Toolkit 文档中心](https://pypto-tools.gitcode.com/) 页面右上角的编辑按钮，跳转至源文件。修改该文件，并提交 PR 即可参与贡献。
+如果您需要更新现有文档，可点击 [PyPTO Toolkit工具](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html) 页面上的链接，跳转至源文件。修改该文件，并提交 PR 即可参与贡献。
 
 ### 新增文档
 
@@ -26,4 +26,4 @@
 
 ## 远端构建
 
-PR合入后，将自动触发网页内容更新，最终您将在[PyPTO Toolkit文档中心](https://pypto-tools.gitcode.com)中查看到新增内容。
+PR合入后，文档中心按每日定时构建更新网页内容。合入后的改动将在次日构建发布后可见，届时可在[PyPTO Toolkit工具](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html)中查看到更新内容。

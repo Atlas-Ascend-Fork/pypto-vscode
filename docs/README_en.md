@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This directory provides source files for the [PyPTO Toolkit Documentation Center](https://pypto-tools.gitcode.com), including environment deployment, programming guides, API references, and so on.
+This directory provides source files for the [PyPTO Toolkit](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html), including environment deployment, programming guides, API references, and so on.
 
 ## Contribution
 

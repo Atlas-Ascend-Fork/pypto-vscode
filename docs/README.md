@@ -2,7 +2,7 @@
 
 ## 简介
 
-此目录提供[PyPTO Toolkit文档中心](https://pypto-tools.gitcode.com)的源文件信息，包括环境部署、编程指南、API参考等。
+此目录提供[PyPTO Toolkit工具](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html)的源文件信息，包括环境部署、编程指南、API参考等。
 
 ## 贡献
 

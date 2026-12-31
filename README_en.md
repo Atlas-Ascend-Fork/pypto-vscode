@@ -6,7 +6,7 @@ English | [简体中文](https://gitcode.com/cann/pypto-vscode/blob/master/READM
 
 PyPTO Toolkit is a full-process auxiliary tool for the PyPTO framework. It provides visualization of compilation and runtime status, along with operator development workflow capabilities, enabling developers to quickly build an understanding of the PyPTO framework and improve operator development, debugging, and tuning efficiency.
 
-For detailed usage instructions, please refer to the [PyPTO Toolkit Documentation Center](https://pypto-tools.gitcode.com/)
+For detailed usage instructions, please refer to the [PyPTO Toolkit](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html)
 
 ### Core Features
 

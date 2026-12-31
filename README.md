@@ -6,7 +6,7 @@
 
 PyPTO Toolkit是一款PyPTO框架全流程辅助工具，提供包括编译、运行时状态的可视化、算子开发作业流的作业能力，使能开发者快速建立对PyPTO框架的理解，提升算子开发和调试调优效率。
 
-详细使用说明请参考 [PyPTO Toolkit文档中心](https://pypto-tools.gitcode.com/)
+详细使用说明请参考 [PyPTO Toolkit工具](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html)
 
 ### 核心特性
 

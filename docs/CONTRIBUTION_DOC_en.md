@@ -1,6 +1,6 @@
 # Document Contribution
 
-Contributions to the PyPTO documentation are welcome. Approved documents will be published on the [PyPTO Toolkit Documentation Center](https://pypto-tools.gitcode.com).
+Contributions to the PyPTO documentation are welcome. Approved documents will be published on the [PyPTO Toolkit](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html).
 
 This project supports content contributions in Markdown format. You can create documents with the `.md` extension or modify existing documents.
 
@@ -10,7 +10,7 @@ For document writing requirements, refer to the [Document Writing Specifications
 
 ### Update Documents
 
-If you need to update existing documentation, click the edit button in the upper right corner of the [PyPTO Toolkit Documentation Center](https://pypto-tools.gitcode.com/) page to navigate to the source file. Modify the file and submit a PR to participate in the contribution.
+If you need to update existing documentation, click the link of the [PyPTO Toolkit](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html) page to navigate to the source file. Modify the file and submit a PR to participate in the contribution.
 
 ### Add Documents
 
@@ -26,4 +26,4 @@ After submitting a PR, you can use Sphinx to generate the documentation locally.
 
 ## Remote Build
 
-After a PR is merged, the website content is updated automatically. You will see the new content on the [PyPTO Toolkit Documentation Center](https://pypto-tools.gitcode.com).
+After a PR is merged, the website content is refreshed by a daily scheduled build rather than in real time. Changes merged today become visible after the next day's build is published; you can then view the updates on the [PyPTO Toolkit](https://atomgit.com/org/cann/docs/pypto-vscode/docs/zh/introduction/introduction.html).
